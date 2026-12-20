@@ -72,19 +72,20 @@ class PixelCanvas extends Control:
 			return -1
 		return y * dimensions.x + x
 
-	func _paint_index(index: int) -> void:
+	func _paint_index(index: int) -> bool:
 		if index < 0 or index >= pixels.size():
-			return
+			return false
 		if active_tool == "Eyedropper":
 			paint_color = pixels[index]
-			return
+			return false
 		var next_color := Color.TRANSPARENT if active_tool == "Eraser" else paint_color
 		if pixels[index].is_equal_approx(next_color):
-			return
+			return false
 		pixels[index] = next_color
 		var x := index % dimensions.x
 		var y := floori(float(index) / float(dimensions.x))
 		pixel_image.set_pixel(x, y, next_color)
+		return true
 
 	func _apply_at(pos: Vector2) -> void:
 		var index := _pixel_at(pos)
@@ -97,21 +98,20 @@ class PixelCanvas extends Control:
 			return
 		var changed := false
 		if last_pixel < 0:
-			_paint_index(index)
-			changed = true
+			changed = _paint_index(index)
 		else:
 			var x0 := last_pixel % dimensions.x
-			var y0 := last_pixel / dimensions.x
+			var y0 := floori(float(last_pixel) / float(dimensions.x))
 			var x1 := index % dimensions.x
-			var y1 := index / dimensions.x
+			var y1 := floori(float(index) / float(dimensions.x))
 			var dx := absi(x1 - x0)
 			var sx := 1 if x0 < x1 else -1
 			var dy := -absi(y1 - y0)
 			var sy := 1 if y0 < y1 else -1
 			var err := dx + dy
 			while true:
-				_paint_index(y0 * dimensions.x + x0)
-				changed = true
+				if _paint_index(y0 * dimensions.x + x0):
+					changed = true
 				if x0 == x1 and y0 == y1:
 					break
 				var twice := 2 * err
