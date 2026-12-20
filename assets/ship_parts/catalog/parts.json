@@ -1,29 +1,66 @@
 {
   "schema_version": 1,
-  "library_id": "x_canvas_ship_parts",
-  "description": "Expandable shared texture-atlas library for modular ship construction. Parts reference rectangles in atlas pages; artwork is not duplicated into separate PNG files.",
-  "default_filter": "nearest",
-  "selection_mode": "free_rect",
-  "default_canvas_size": {
-    "width": 64,
-    "height": 64
-  },
+  "format": "texture_atlas_library",
+  "status": "metadata_only_binary_assets_not_yet_committed",
+  "filter": "nearest",
+  "source_policy": "Keep source atlas images unchanged. Store transforms and recoloring in design data, not in the source images.",
   "atlases": [
     {
-      "id": "atlas_01",
-      "path": "res://assets/ship_parts/atlases/atlas_01.png",
+      "id": "ships_human",
+      "source_library_file": "1000772542.png",
+      "target_path": "assets/ship_parts/atlases/ships_human.png",
+      "width": 384,
+      "height": 1216,
+      "format": "png",
+      "category": "ship_parts",
+      "notes": "Red, blue, yellow and green ship sheet. Region and animation frame metadata remains to be catalogued."
+    },
+    {
+      "id": "atlas_02",
+      "source_library_file": "1000772544.png",
+      "target_path": "assets/ship_parts/atlases/atlas_02.png",
+      "width": 672,
+      "height": 896,
+      "format": "png",
+      "category": "unclassified"
+    },
+    {
+      "id": "atlas_03",
+      "source_library_file": "1000772541.png",
+      "target_path": "assets/ship_parts/atlases/atlas_03.png",
+      "width": 304,
+      "height": 576,
+      "format": "png",
+      "category": "effects"
+    },
+    {
+      "id": "atlas_04",
+      "source_library_file": "1000772540.png",
+      "target_path": "assets/ship_parts/atlases/atlas_04.png",
+      "width": 320,
+      "height": 960,
+      "format": "png",
+      "category": "unclassified"
+    },
+    {
+      "id": "atlas_05",
+      "source_library_file": "1000772543.png",
+      "target_path": "assets/ship_parts/atlases/atlas_05.png",
+      "width": 192,
+      "height": 704,
+      "format": "png",
+      "category": "unclassified"
+    },
+    {
+      "id": "atlas_06",
+      "source_library_file": "1000772538.webp",
+      "target_path": "assets/ship_parts/atlases/atlas_06.webp",
       "width": 1536,
       "height": 1152,
-      "source": "Initial user-provided ship parts sheet",
-      "background_removed": true
+      "format": "webp",
+      "category": "mixed_assets"
     }
   ],
   "parts": [],
-  "editor_rules": [
-    "Allow players to select any rectangular region from any atlas page as a reusable part.",
-    "Store each selection as atlas_id plus x, y, width, and height; do not export a separate image per part.",
-    "Keep original atlas pages immutable; edits belong to the player's canvas/design, not the source atlas.",
-    "Support moving, rotating, flipping, recoloring, and layering selected regions on the canvas.",
-    "New atlas pages can be added without changing existing atlas IDs or saved part references."
-  ]
+  "animations": []
 }
