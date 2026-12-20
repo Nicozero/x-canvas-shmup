@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "library_id": "x_canvas_ship_parts",
+  "description": "Expandable shared texture-atlas library for modular ship construction. Parts reference rectangles in atlas pages; artwork is not duplicated into separate PNG files.",
+  "default_filter": "nearest",
+  "selection_mode": "free_rect",
+  "default_canvas_size": {
+    "width": 64,
+    "height": 64
+  },
+  "atlases": [
+    {
+      "id": "atlas_01",
+      "path": "res://assets/ship_parts/atlases/atlas_01.png",
+      "width": 1536,
+      "height": 1152,
+      "source": "Initial user-provided ship parts sheet",
+      "background_removed": true
+    }
+  ],
+  "parts": [],
+  "editor_rules": [
+    "Allow players to select any rectangular region from any atlas page as a reusable part.",
+    "Store each selection as atlas_id plus x, y, width, and height; do not export a separate image per part.",
+    "Keep original atlas pages immutable; edits belong to the player's canvas/design, not the source atlas.",
+    "Support moving, rotating, flipping, recoloring, and layering selected regions on the canvas.",
+    "New atlas pages can be added without changing existing atlas IDs or saved part references."
+  ]
+}
