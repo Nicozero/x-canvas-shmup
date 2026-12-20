@@ -1,6 +1,5 @@
 extends Node2D
 
-const PLAYER_SCENE: PackedScene = preload("res://scenes/player_ship.tscn")
 const FIELD := Vector2(480.0, 854.0)
 const PLAYER_SPEED := 340.0
 const PLAYER_SHOT_INTERVAL := 0.16
@@ -36,7 +35,8 @@ func _ready() -> void:
 	randomize()
 	for i in range(64):
 		stars.append(Vector3(randf_range(0.0, FIELD.x), randf_range(0.0, FIELD.y), randf_range(24.0, 110.0)))
-	player = PLAYER_SCENE.instantiate()
+	player = Node2D.new()
+	player.name = "Player"
 	player.position = Vector2(FIELD.x * 0.5, FIELD.y - 112.0)
 	add_child(player)
 	_build_hud()
