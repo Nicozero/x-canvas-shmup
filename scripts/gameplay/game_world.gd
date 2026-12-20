@@ -40,6 +40,7 @@ func _ready() -> void:
 	player.position = Vector2(FIELD.x * 0.5, FIELD.y - 112.0)
 	add_child(player)
 	_build_hud()
+	_update_hud()
 	queue_redraw()
 
 func _build_hud() -> void:
@@ -119,7 +120,6 @@ func _process(delta: float) -> void:
 		player_shots.append(player.position + Vector2(-10, -30))
 		player_shots.append(player.position + Vector2(10, -30))
 	_check_collisions()
-	_update_hud()
 	queue_redraw()
 
 func _update_stars(delta: float) -> void:
