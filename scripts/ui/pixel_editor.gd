@@ -12,10 +12,11 @@ var status_label: Label
 var color_picker: ColorPickerButton
 var radial_selector: RadialToolSelector
 var ship_preview: TextureRect
+var tool_button: Button
 
 class RadialToolSelector extends Control:
 	signal tool_selected(tool_name: String)
-	const TOOLS := ["Pencil", "Eraser", "Eyedropper", "Line", "Rectangle", "Fill", "Mirror H", "Mirror V"]
+	const TOOLS := ["Pencil", "Eraser", "Eyedropper"]
 	var selected := 0
 	var tracking := false
 
@@ -268,11 +269,11 @@ func _build_ui() -> void:
 
 	var action_row := HBoxContainer.new()
 	root.add_child(action_row)
-	var radial_button := Button.new()
-	radial_button.text = "✥  PENCIL  ▾"
-	radial_button.custom_minimum_size = Vector2(124, 42)
-	radial_button.pressed.connect(_toggle_radial_menu)
-	action_row.add_child(radial_button)
+	tool_button = Button.new()
+	tool_button.text = "✥  PENCIL  ▾"
+	tool_button.custom_minimum_size = Vector2(124, 42)
+	tool_button.pressed.connect(_toggle_radial_menu)
+	action_row.add_child(tool_button)
 	_add_button(action_row, "UNDO", _undo)
 	_add_button(action_row, "REDO", _redo)
 
@@ -410,6 +411,8 @@ func _add_button(parent: Control, caption: String, action: Callable) -> void:
 
 func _set_tool(value: String) -> void:
 	tool = value
+	if tool_button != null:
+		tool_button.text = "✥  " + value.to_upper() + "  ▾"
 	if radial_selector != null:
 		radial_selector.visible = false
 	_update_canvas()
