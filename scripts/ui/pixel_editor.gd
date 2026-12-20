@@ -83,7 +83,7 @@ class PixelCanvas extends Control:
 			return
 		pixels[index] = next_color
 		var x := index % dimensions.x
-		var y := index / dimensions.x
+		var y := floori(float(index) / float(dimensions.x))
 		pixel_image.set_pixel(x, y, next_color)
 
 	func _apply_at(pos: Vector2) -> void:
@@ -284,8 +284,9 @@ func _update_canvas() -> void:
 	if canvas_view == null: return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool
-	canvas_view.dimensions = canvas_size
-	canvas_view.sync_pixels(frames[frame_index])
+	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
+		canvas_view.dimensions = canvas_size
+		canvas_view.sync_pixels(frames[frame_index])
 
 func _on_pixels_changed() -> void:
 	frames[frame_index] = canvas_view.pixels
