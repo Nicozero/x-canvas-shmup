@@ -124,6 +124,11 @@ func _build_ui() -> void:
 	info_label.text = "No region selected"
 	root.add_child(info_label)
 
+	var workshop := Button.new()
+	workshop.text = "OPEN BULLET WORKSHOP"
+	workshop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/bullet_workshop.tscn"))
+	root.add_child(workshop)
+
 	var actions := HBoxContainer.new()
 	root.add_child(actions)
 	var clear := Button.new()

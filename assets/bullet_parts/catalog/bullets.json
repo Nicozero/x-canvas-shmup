@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "format": "projectile_texture_atlas",
-  "status": "atlas_available_manual_region_cataloguing",
+  "status": "atlas_available_bullet_workshop_blueprint_support",
   "filter": "nearest",
   "source_policy": "Original bullet atlas is immutable. Projectile designs reference source rectangles; gameplay behavior and weapon stats are stored separately.",
   "atlases": [
     {
       "id": "bullet_collection_1",
       "path": "res://assets/bullet_parts/atlases/M484BulletCollection1.png",
-      "width": 1922,
+      "width": 2080,
       "height": 1430,
       "category": "projectile_parts",
       "description": "M484 bullet collection sheet. Individual projectile regions have not yet been indexed."
@@ -19,6 +19,7 @@
   "editor_workflow": {
     "selector": "Open R&D Lab / Atlas Library, choose Bullet Collection 1, then drag a rectangle around a projectile sprite.",
     "import_target": "The selected region opens in the Pixel Editor for cleanup or export.",
-    "source_preservation": "Original atlas texture is never modified."
+    "source_preservation": "Original atlas texture is never modified.",
+    "workshop": "Bullet Workshop saves local projectile blueprints with source rectangle, projectile type, behavior, fire mode, speed, and damage. Blueprints are data-only; gameplay integration is a later step."
   }
-}
+}\n
