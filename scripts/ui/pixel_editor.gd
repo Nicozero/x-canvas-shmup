@@ -16,7 +16,7 @@ var tool_button: Button
 
 class RadialToolSelector extends Control:
 	signal tool_selected(tool_name: String)
-	const TOOLS := ["Pencil", "Eraser", "Eyedropper", "Line", "Rectangle", "Ellipse", "Fill"]
+	const TOOLS := ["Pencil", "Eraser", "Eyedropper", "Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse", "Fill", "Replace"]
 	var selected := 0
 	var tracking := false
 
@@ -33,9 +33,9 @@ class RadialToolSelector extends Control:
 		for i in TOOLS.size():
 			var angle := -PI * 0.5 + TAU * float(i) / float(TOOLS.size())
 			var point := center + Vector2(cos(angle), sin(angle)) * 82.0
-			draw_circle(point, 34.0, Color("#28506c") if i == selected else Color("#263449"))
-			draw_arc(point, 34.0, 0.0, TAU, 32, Color("#8ce7ff") if i == selected else Color("#536982"), 2.0)
-			draw_string(ThemeDB.fallback_font, point + Vector2(-29, 4), TOOLS[i], HORIZONTAL_ALIGNMENT_CENTER, 58, 10, Color.WHITE)
+			draw_circle(point, 37.0, Color("#28506c") if i == selected else Color("#263449"))
+			draw_arc(point, 37.0, 0.0, TAU, 32, Color("#8ce7ff") if i == selected else Color("#536982"), 2.0)
+			draw_string(ThemeDB.fallback_font, point + Vector2(-33, 4), TOOLS[i], HORIZONTAL_ALIGNMENT_CENTER, 66, 9, Color.WHITE)
 		draw_circle(center, 38.0, Color("#0b1322"))
 		draw_string(ThemeDB.fallback_font, center + Vector2(-25, 4), "TOOLS", HORIZONTAL_ALIGNMENT_CENTER, 50, 12, Color("#8ce7ff"))
 
@@ -157,6 +157,12 @@ class PixelCanvas extends Control:
 			_paint_index(index)
 			pixels_changed.emit()
 			return
+		if active_tool == "Replace":
+			if _replace_color(index):
+				pixel_texture.update(pixel_image)
+				pixels_changed.emit()
+				queue_redraw()
+			return
 		if active_tool == "Fill":
 			if _flood_fill(index):
 				pixel_texture.update(pixel_image)
@@ -193,6 +199,18 @@ class PixelCanvas extends Control:
 			pixel_texture.update(pixel_image)
 			pixels_changed.emit()
 			queue_redraw()
+
+	func _replace_color(start_index: int) -> bool:
+		if start_index < 0 or start_index >= pixels.size():
+			return false
+		var target := pixels[start_index]
+		if target.is_equal_approx(paint_color):
+			return false
+		var changed := false
+		for i in pixels.size():
+			if pixels[i].is_equal_approx(target):
+				changed = _paint_index(i) or changed
+		return changed
 
 	func _flood_fill(start_index: int) -> bool:
 		if start_index < 0 or start_index >= pixels.size(): return false
@@ -248,13 +266,11 @@ class PixelCanvas extends Control:
 			var right := maxi(x0, x1)
 			var top := mini(y0, y1)
 			var bottom := maxi(y0, y1)
-			if active_tool == "Rectangle":
-				for x in range(left, right + 1):
-					changed = _paint_index(top * dimensions.x + x) or changed
-					changed = _paint_index(bottom * dimensions.x + x) or changed
+			if active_tool in ["Rectangle", "Filled Rect"]:
 				for y in range(top, bottom + 1):
-					changed = _paint_index(y * dimensions.x + left) or changed
-					changed = _paint_index(y * dimensions.x + right) or changed
+					for x in range(left, right + 1):
+						if active_tool == "Filled Rect" or x == left or x == right or y == top or y == bottom:
+							changed = _paint_index(y * dimensions.x + x) or changed
 			else:
 				var rx := maxf(0.5, float(right - left) * 0.5)
 				var ry := maxf(0.5, float(bottom - top) * 0.5)
@@ -265,7 +281,7 @@ class PixelCanvas extends Control:
 						var nx := (float(x) - cx) / rx
 						var ny := (float(y) - cy) / ry
 						var edge := nx * nx + ny * ny
-						if edge <= 1.35 and edge >= 0.55:
+						if edge <= 1.0 and (active_tool == "Filled Ellipse" or edge >= 0.65):
 							changed = _paint_index(y * dimensions.x + x) or changed
 		if changed:
 			pixel_texture.update(pixel_image)
@@ -289,18 +305,18 @@ class PixelCanvas extends Control:
 					last_pixel = -1
 					shape_start_pos = event.position
 					if active_tool != "Eyedropper": stroke_started.emit()
-					if active_tool in ["Line", "Rectangle", "Ellipse"]:
+					if active_tool in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 						return
 					_apply_at(event.position)
 				else:
-					if active_tool in ["Line", "Rectangle", "Ellipse"]:
+					if active_tool in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 						_draw_shape(shape_start_pos, event.position)
 					last_pixel = -1
 		elif event is InputEventMouseMotion:
 			if panning:
 				pan_offset = event.position - pan_origin
 				queue_redraw()
-			elif drawing and active_tool not in ["Line", "Rectangle", "Ellipse"]:
+			elif drawing and active_tool not in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 				_apply_at(event.position)
 		elif event is InputEventScreenTouch:
 			if event.pressed:
@@ -308,14 +324,14 @@ class PixelCanvas extends Control:
 				last_pixel = -1
 				shape_start_pos = event.position
 				if active_tool != "Eyedropper": stroke_started.emit()
-				if active_tool not in ["Line", "Rectangle", "Ellipse"]:
+				if active_tool not in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 					_apply_at(event.position)
 			else:
-				if drawing and active_tool in ["Line", "Rectangle", "Ellipse"]:
+				if drawing and active_tool in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 					_draw_shape(shape_start_pos, event.position)
 				drawing = false
 				last_pixel = -1
-		elif event is InputEventScreenDrag and drawing and active_tool not in ["Line", "Rectangle", "Ellipse"]:
+		elif event is InputEventScreenDrag and drawing and active_tool not in ["Line", "Rectangle", "Filled Rect", "Ellipse", "Filled Ellipse"]:
 			_apply_at(event.position)
 
 func _ready() -> void:
