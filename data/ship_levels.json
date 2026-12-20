@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "description": "Starter ship-level design references. Art and gameplay configuration are separate.",
+  "levels": [
+    {"level": 1, "design_id": "ship_lv1_default", "art_path": "res://assets/ships/lv1/"},
+    {"level": 2, "design_id": "ship_lv2_default", "art_path": "res://assets/ships/lv2/"},
+    {"level": 3, "design_id": "ship_lv3_default", "art_path": "res://assets/ships/lv3/"},
+    {"level": 4, "design_id": "ship_lv4_default", "art_path": "res://assets/ships/lv4/"},
+    {"level": 5, "design_id": "ship_lv5_default", "art_path": "res://assets/ships/lv5/"}
+  ]
+}
