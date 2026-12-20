@@ -4,7 +4,7 @@ extends Node2D
 @export var playfield_margin: float = 20.0
 
 const HUMAN_ATLAS: Texture2D = preload("res://assets/ship_parts/atlases/ships_human.png")
-const HUMAN_RED_SHIP_REGION := Rect2(0, 32, 32, 48)
+const HUMAN_RED_SHIP_REGION := Rect2(4, 4, 28, 76)
 
 func _ready() -> void:
 	var ship_sprite := Sprite2D.new()
@@ -13,7 +13,7 @@ func _ready() -> void:
 	ship_sprite.region_enabled = true
 	ship_sprite.region_rect = HUMAN_RED_SHIP_REGION
 	ship_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ship_sprite.scale = Vector2(2.0, 2.0)
+	ship_sprite.scale = Vector2(1.5, 1.5)
 	add_child(ship_sprite)
 
 func _process(delta: float) -> void:

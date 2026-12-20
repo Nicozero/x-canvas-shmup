@@ -96,7 +96,19 @@ class PixelCanvas extends Control:
 			_apply_at(event.position)
 
 func _ready() -> void:
-	frames.append(_blank_pixels(canvas_size))
+	var atlas_import := Image.load_from_file("user://atlas_selection.png")
+	if atlas_import != null:
+		atlas_import.convert(Image.FORMAT_RGBA8)
+		canvas_size = Vector2i(atlas_import.get_width(), atlas_import.get_height())
+		var imported_pixels := PackedColorArray()
+		imported_pixels.resize(canvas_size.x * canvas_size.y)
+		for y in canvas_size.y:
+			for x in canvas_size.x:
+				imported_pixels[y * canvas_size.x + x] = atlas_import.get_pixel(x, y)
+		frames.append(imported_pixels)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://atlas_selection.png"))
+	else:
+		frames.append(_blank_pixels(canvas_size))
 	_build_ui()
 	_update_canvas()
 
@@ -171,6 +183,7 @@ func _build_ui() -> void:
 	center.add_child(canvas_view)
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
+	_add_button(footer, "ATLAS LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
 	_add_button(footer, "IMPORT PNG", _import_png)
 	_add_button(footer, "EXPORT PNG", _export_png)
 	_add_button(footer, "SAVE", _save_project)
