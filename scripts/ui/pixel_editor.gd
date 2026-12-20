@@ -1,0 +1,321 @@
+extends Control
+
+var canvas_size := Vector2i(32, 32)
+var frames: Array[PackedColorArray] = []
+var frame_index := 0
+var undo_stack: Array[PackedColorArray] = []
+var redo_stack: Array[PackedColorArray] = []
+var current_color := Color("#55d6ff")
+var tool := "Pencil"
+var canvas_view: PixelCanvas
+var status_label: Label
+var color_picker: ColorPickerButton
+
+class PixelCanvas extends Control:
+	signal pixels_changed
+	var pixels := PackedColorArray()
+	var dimensions := Vector2i(32, 32)
+	var paint_color := Color.WHITE
+	var active_tool := "Pencil"
+	var zoom_level := 12.0
+	var drawing := false
+	var pan_offset := Vector2.ZERO
+	var pan_origin := Vector2.ZERO
+	var panning := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(280, 280)
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#111827"))
+		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
+		var origin := (size - Vector2(dimensions) * cell) * 0.5 + pan_offset
+		for y in dimensions.y:
+			for x in dimensions.x:
+				var rect := Rect2(origin + Vector2(x, y) * cell, Vector2.ONE * cell)
+				draw_rect(rect, Color("#273449") if (x + y) % 2 == 0 else Color("#1c293b"))
+				var c: Color = pixels[y * dimensions.x + x]
+				if c.a > 0.0:
+					draw_rect(rect, c)
+				if cell >= 7.0:
+					draw_rect(rect, Color(0.35, 0.42, 0.52, 0.32), false, 1.0)
+
+	func _pixel_at(pos: Vector2) -> int:
+		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
+		var origin := (size - Vector2(dimensions) * cell) * 0.5 + pan_offset
+		var local := (pos - origin) / cell
+		var x := floori(local.x)
+		var y := floori(local.y)
+		if x < 0 or y < 0 or x >= dimensions.x or y >= dimensions.y:
+			return -1
+		return y * dimensions.x + x
+
+	func _apply_at(pos: Vector2) -> void:
+		var index := _pixel_at(pos)
+		if index < 0:
+			return
+		if active_tool == "Eyedropper":
+			paint_color = pixels[index]
+		elif active_tool == "Eraser":
+			pixels[index] = Color.TRANSPARENT
+		else:
+			pixels[index] = paint_color
+		queue_redraw()
+		pixels_changed.emit()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+				zoom_level = minf(zoom_level + 2.0, 40.0)
+				queue_redraw()
+			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+				zoom_level = maxf(zoom_level - 2.0, 4.0)
+				queue_redraw()
+			elif event.button_index == MOUSE_BUTTON_MIDDLE:
+				panning = event.pressed
+				pan_origin = event.position - pan_offset
+			elif event.button_index == MOUSE_BUTTON_LEFT:
+				drawing = event.pressed
+				if drawing:
+					_apply_at(event.position)
+		elif event is InputEventMouseMotion:
+			if panning:
+				pan_offset = event.position - pan_origin
+				queue_redraw()
+			elif drawing:
+				_apply_at(event.position)
+		elif event is InputEventScreenTouch:
+			drawing = event.pressed
+			if drawing:
+				_apply_at(event.position)
+		elif event is InputEventScreenDrag and drawing:
+			_apply_at(event.position)
+
+func _ready() -> void:
+	frames.append(_blank_pixels(canvas_size))
+	_build_ui()
+	_update_canvas()
+
+func _blank_pixels(dim: Vector2i) -> PackedColorArray:
+	var data := PackedColorArray()
+	data.resize(dim.x * dim.y)
+	data.fill(Color.TRANSPARENT)
+	return data
+
+func _build_ui() -> void:
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 6)
+	add_child(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	var title := Label.new()
+	title.text = "PIXEL LAB / X-CANVAS"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	header.add_child(title)
+	_add_button(header, "← MENU", func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
+	var tools := HBoxContainer.new()
+	root.add_child(tools)
+	_add_button(tools, "PENCIL", func(): _set_tool("Pencil"))
+	_add_button(tools, "ERASER", func(): _set_tool("Eraser"))
+	_add_button(tools, "PICK", func(): _set_tool("Eyedropper"))
+	_add_button(tools, "UNDO", _undo)
+	_add_button(tools, "REDO", _redo)
+	var workspace := HBoxContainer.new()
+	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(workspace)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 104
+	workspace.add_child(side)
+	side.add_child(_label("COLOR"))
+	color_picker = ColorPickerButton.new()
+	color_picker.color = current_color
+	color_picker.custom_minimum_size = Vector2(96, 36)
+	color_picker.color_changed.connect(func(c): current_color = c; _update_canvas())
+	side.add_child(color_picker)
+	side.add_child(_label("PALETTE"))
+	for hex in ["#55d6ff", "#ffffff", "#18233f", "#ff5470", "#ffcc4d", "#7bdf9e", "#a78bfa", "#000000"]:
+		var swatch := Button.new()
+		swatch.text = "■ " + hex
+		swatch.add_theme_color_override("font_color", Color(hex))
+		swatch.pressed.connect(func(): current_color = Color(hex); color_picker.color = current_color; _update_canvas())
+		side.add_child(swatch)
+	side.add_child(_label("SIZE"))
+	var sizes := OptionButton.new()
+	for label in ["16 x 16", "32 x 32", "64 x 64", "128 x 128"]:
+		sizes.add_item(label)
+	sizes.select(1)
+	sizes.item_selected.connect(_resize_canvas)
+	side.add_child(sizes)
+	_add_button(side, "CLEAR", _clear_frame)
+	_add_button(side, "+ FRAME", _add_frame)
+	_add_button(side, "PREV", func(): _change_frame(-1))
+	_add_button(side, "NEXT", func(): _change_frame(1))
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	workspace.add_child(center)
+	var hint := Label.new()
+	hint.text = "Tap/drag to draw • wheel to zoom"
+	center.add_child(hint)
+	canvas_view = PixelCanvas.new()
+	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_view.pixels_changed.connect(_on_pixels_changed)
+	center.add_child(canvas_view)
+	var footer := HBoxContainer.new()
+	root.add_child(footer)
+	_add_button(footer, "IMPORT PNG", _import_png)
+	_add_button(footer, "EXPORT PNG", _export_png)
+	_add_button(footer, "SAVE", _save_project)
+	_add_button(footer, "OPEN", _open_project)
+	status_label = Label.new()
+	status_label.text = "Frame 1 / 1"
+	root.add_child(status_label)
+
+func _label(value: String) -> Label:
+	var label := Label.new()
+	label.text = value
+	return label
+
+func _add_button(parent: Control, caption: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = 34
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+func _set_tool(value: String) -> void:
+	tool = value
+	_update_canvas()
+	_set_status("Tool: " + value)
+
+func _update_canvas() -> void:
+	if canvas_view == null: return
+	canvas_view.paint_color = current_color
+	canvas_view.active_tool = tool
+	canvas_view.pixels = frames[frame_index]
+	canvas_view.dimensions = canvas_size
+	canvas_view.queue_redraw()
+
+func _on_pixels_changed() -> void:
+	frames[frame_index] = canvas_view.pixels
+	if tool == "Eyedropper":
+		current_color = canvas_view.paint_color
+		color_picker.color = current_color
+
+func _push_undo() -> void:
+	undo_stack.append(frames[frame_index].duplicate())
+	if undo_stack.size() > 40: undo_stack.pop_front()
+	redo_stack.clear()
+
+func _undo() -> void:
+	if undo_stack.is_empty(): return
+	redo_stack.append(frames[frame_index].duplicate())
+	frames[frame_index] = undo_stack.pop_back()
+	_update_canvas()
+
+func _redo() -> void:
+	if redo_stack.is_empty(): return
+	undo_stack.append(frames[frame_index].duplicate())
+	frames[frame_index] = redo_stack.pop_back()
+	_update_canvas()
+
+func _clear_frame() -> void:
+	_push_undo()
+	frames[frame_index] = _blank_pixels(canvas_size)
+	_update_canvas()
+
+func _resize_canvas(index: int) -> void:
+	_push_undo()
+	var values := [16, 32, 64, 128]
+	var new_size := Vector2i(values[index], values[index])
+	var old := frames[frame_index]
+	var old_size := canvas_size
+	canvas_size = new_size
+	var resized := _blank_pixels(canvas_size)
+	for y in mini(old_size.y, canvas_size.y):
+		for x in mini(old_size.x, canvas_size.x):
+			resized[y * canvas_size.x + x] = old[y * old_size.x + x]
+	frames[frame_index] = resized
+	_update_canvas()
+
+func _add_frame() -> void:
+	frames.insert(frame_index + 1, frames[frame_index].duplicate())
+	frame_index += 1
+	_update_canvas()
+	_set_status("Frame %d / %d" % [frame_index + 1, frames.size()])
+
+func _change_frame(delta: int) -> void:
+	frame_index = clampi(frame_index + delta, 0, frames.size() - 1)
+	_update_canvas()
+	_set_status("Frame %d / %d" % [frame_index + 1, frames.size()])
+
+func _set_status(message: String) -> void:
+	if status_label: status_label.text = message
+
+func _frame_to_image(data: PackedColorArray) -> Image:
+	var image := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
+	for y in canvas_size.y:
+		for x in canvas_size.x:
+			image.set_pixel(x, y, data[y * canvas_size.x + x])
+	return image
+
+func _export_png() -> void:
+	var path := "user://pixel_art_%d.png" % Time.get_ticks_msec()
+	var err := _frame_to_image(frames[frame_index]).save_png(path)
+	_set_status("PNG: " + path if err == OK else "PNG export failed")
+
+func _import_png() -> void:
+	var dialog := FileDialog.new()
+	dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.add_filter("*.png", "PNG Images")
+	add_child(dialog)
+	dialog.file_selected.connect(func(path):
+		var image := Image.load_from_file(path)
+		if image == null: _set_status("Could not load image"); return
+		image.convert(Image.FORMAT_RGBA8)
+		_push_undo()
+		canvas_size = Vector2i(image.get_width(), image.get_height())
+		var data := PackedColorArray()
+		data.resize(canvas_size.x * canvas_size.y)
+		for y in canvas_size.y:
+			for x in canvas_size.x:
+				data[y * canvas_size.x + x] = image.get_pixel(x, y)
+		frames[frame_index] = data
+		_update_canvas()
+		_set_status("PNG imported")
+	)
+	dialog.popup_centered(Vector2i(600, 500))
+
+func _save_project() -> void:
+	var payload := {"width": canvas_size.x, "height": canvas_size.y, "frames": []}
+	for frame in frames:
+		var colors: Array[String] = []
+		for c in frame: colors.append(c.to_html(true))
+		payload.frames.append(colors)
+	var file := FileAccess.open("user://pixel_project.json", FileAccess.WRITE)
+	file.store_string(JSON.stringify(payload))
+	_set_status("Saved user://pixel_project.json")
+
+func _open_project() -> void:
+	var file := FileAccess.open("user://pixel_project.json", FileAccess.READ)
+	if file == null:
+		_set_status("No saved project found")
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY: return
+	canvas_size = Vector2i(int(parsed.width), int(parsed.height))
+	frames.clear()
+	for colors in parsed.frames:
+		var data := PackedColorArray()
+		for hex in colors: data.append(Color.html(hex))
+		frames.append(data)
+	if frames.is_empty(): frames.append(_blank_pixels(canvas_size))
+	frame_index = 0
+	_update_canvas()
+	_set_status("Project opened")
