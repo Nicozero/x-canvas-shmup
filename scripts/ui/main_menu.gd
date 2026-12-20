@@ -32,6 +32,7 @@ func _build_menu() -> void:
 	layout.add_child(subtitle)
 
 	_add_menu_button(layout, "START GAME", _start_game)
+	_add_menu_button(layout, "PIXEL & VFX EDITOR", _open_pixel_editor)
 	_add_menu_button(layout, "HANGAR", _show_coming_soon.bind("Hangar"))
 	_add_menu_button(layout, "SAVED DESIGNS", _show_coming_soon.bind("Saved Designs"))
 	_add_menu_button(layout, "SETTINGS", _show_coming_soon.bind("Settings"))
@@ -52,6 +53,9 @@ func _add_menu_button(parent: VBoxContainer, caption: String, callback: Callable
 
 func _start_game() -> void:
 	get_tree().change_scene_to_packed(GAME_SCENE)
+
+func _open_pixel_editor() -> void:
+	get_tree().change_scene_to_file("res://scenes/pixel_editor.tscn")
 
 func _show_coming_soon(feature_name: String) -> void:
 	print("%s is planned for a later milestone." % feature_name)
