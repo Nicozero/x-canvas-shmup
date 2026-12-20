@@ -40,7 +40,6 @@ func _ready() -> void:
 	player.position = Vector2(FIELD.x * 0.5, FIELD.y - 112.0)
 	add_child(player)
 	_build_hud()
-	_update_hud()
 	queue_redraw()
 
 func _build_hud() -> void:
@@ -109,7 +108,6 @@ func _process(delta: float) -> void:
 	_update_player_shots(delta)
 	_update_enemies(delta)
 	_update_enemy_shots(delta)
-	_check_collisions()
 	if spawn_clock >= maxf(0.48, 1.05 - elapsed * 0.006) and enemies.size() < MAX_ENEMIES:
 		spawn_clock = 0.0
 		_spawn_enemy()
@@ -202,6 +200,7 @@ func _check_collisions() -> void:
 			if int(target.hp) <= 0:
 				enemies.remove_at(hit_index)
 				score += 100
+				_update_hud()
 			else:
 				enemies[hit_index] = target
 	for i in range(enemy_shots.size() - 1, -1, -1):
@@ -217,6 +216,7 @@ func _check_collisions() -> void:
 
 func _damage_player() -> void:
 	lives -= 1
+	_update_hud()
 	hit_flash = 1.0
 	if lives <= 0:
 		lives = 0
