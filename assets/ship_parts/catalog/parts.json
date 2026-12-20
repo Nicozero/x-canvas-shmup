@@ -43,7 +43,7 @@
     },
     {
       "id": "modular_ships",
-      "path": "res://assets/ship_parts/atlases/modular_ships.png",
+      "path": "res://assets/ship_parts/atlases/modular_ships.webp",
       "category": "modular_parts",
       "description": "Additional modular ship sheet; region mapping pending.",
       "width": 1536,
