@@ -16,7 +16,7 @@ var tool_button: Button
 
 class RadialToolSelector extends Control:
 	signal tool_selected(tool_name: String)
-	const TOOLS := ["Pencil", "Eraser", "Eyedropper"]
+	const TOOLS := ["Pencil", "Eraser", "Eyedropper", "Line", "Rectangle", "Ellipse", "Fill"]
 	var selected := 0
 	var tracking := false
 
@@ -48,6 +48,28 @@ class RadialToolSelector extends Control:
 			angle += TAU
 		selected = posmod(roundi(angle / TAU * TOOLS.size()), TOOLS.size())
 		queue_redraw()
+
+	func _flood_fill(start_index: int) -> bool:
+		if start_index < 0 or start_index >= pixels.size(): return false
+		var target := pixels[start_index]
+		if target.is_equal_approx(paint_color): return false
+		var visited := PackedByteArray()
+		visited.resize(pixels.size())
+		var stack: Array[int] = [start_index]
+		var changed := false
+		while not stack.is_empty():
+			var index: int = stack.pop_back()
+			if index < 0 or index >= pixels.size() or visited[index] == 1: continue
+			visited[index] = 1
+			if not pixels[index].is_equal_approx(target): continue
+			changed = _paint_index(index) or changed
+			var x := index % dimensions.x
+			var y := floori(float(index) / float(dimensions.x))
+			if x > 0: stack.append(index - 1)
+			if x + 1 < dimensions.x: stack.append(index + 1)
+			if y > 0: stack.append(index - dimensions.x)
+			if y + 1 < dimensions.y: stack.append(index + dimensions.x)
+		return changed
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch:
@@ -155,6 +177,12 @@ class PixelCanvas extends Control:
 		if active_tool == "Eyedropper":
 			_paint_index(index)
 			pixels_changed.emit()
+			return
+		if active_tool == "Fill":
+			if _flood_fill(index):
+				pixel_texture.update(pixel_image)
+				pixels_changed.emit()
+				queue_redraw()
 			return
 		var changed := false
 		if last_pixel < 0:
