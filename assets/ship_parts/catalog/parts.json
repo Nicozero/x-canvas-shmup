@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "format": "texture_atlas_library",
-  "status": "binary_assets_committed",
+  "status": "atlas_library_browser_available_region_cataloguing_in_progress",
   "filter": "nearest",
   "source_policy": "Atlas source files are immutable. Designs reference atlas IDs and source rectangles; per-instance transforms and recolors are stored in blueprint data.",
   "atlases": [
@@ -45,23 +45,17 @@
       "id": "modular_ships",
       "path": "res://assets/ship_parts/atlases/modular_ships.png",
       "category": "modular_parts",
-      "description": "Additional modular ship sheet; region mapping pending."
+      "description": "Additional modular ship sheet; region mapping pending.",
+      "width": 1536,
+      "height": 1152,
+      "format": "webp"
     }
   ],
-  "parts": [
-    {
-      "id": "human_red_ship_preview",
-      "atlas": "ships_human",
-      "region": [
-        0,
-        32,
-        32,
-        48
-      ],
-      "role": "player_ship_preview",
-      "variant": "red",
-      "notes": "Initial in-game preview region; refine bounds during atlas slicing."
-    }
-  ],
-  "animations": []
+  "parts": [],
+  "animations": [],
+  "editor_workflow": {
+    "selector": "Drag a rectangle over any atlas sprite in the R&D Lab atlas library.",
+    "import_target": "The selected region opens as a new pixel-editor canvas.",
+    "source_preservation": "Original atlas textures are never modified."
+  }
 }
