@@ -9,7 +9,7 @@ All source sheets are stored as immutable texture atlases. The R&D editor and Ha
 - `ships_biomech.png` — 192×704.
 - `ships_saucer.png` — 672×896.
 - `ships_void.png` — 320×960.
-- `modular_ships.png` — additional modular sheet; region slicing pending.
+- `modular_ships.png` — additional modular sheet; the original file was PNG data incorrectly named `.webp`, now corrected. Region slicing pending.
 
 All images use nearest-neighbor filtering for pixel-art display. The catalog at `catalog/parts.json` is the source of truth for atlas paths and part metadata.
 
