@@ -93,13 +93,13 @@ func _build_ui() -> void:
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	var title := Label.new()
-	title.text = "R&D LAB  /  SPRITE ATLAS LIBRARY"
+	title.text = "R&D LAB  /  ASSET LIBRARY"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 17)
 	header.add_child(title)
 	var back := Button.new()
-	back.text = "← EDITOR"
-	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/pixel_editor.tscn"))
+	back.text = "← R&D LAB"
+	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/rd_lab.tscn"))
 	header.add_child(back)
 
 	atlas_picker = OptionButton.new()
@@ -109,14 +109,14 @@ func _build_ui() -> void:
 	root.add_child(atlas_picker)
 
 	var hint := Label.new()
-	hint.text = "Drag over a sprite to select its exact atlas region. Pinch/zoom is not required; the full sheet is fitted here."
+	hint.text = "Browse ship and projectile artwork. Select an atlas, then drag across a sprite to crop it into the Pixel Editor."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(hint)
 
 	preview = AtlasPreview.new()
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview.custom_minimum_size = Vector2(260, 300)
+	preview.custom_minimum_size = Vector2(260, 340)
 	preview.selection_changed.connect(_on_selection_changed)
 	root.add_child(preview)
 
@@ -125,7 +125,7 @@ func _build_ui() -> void:
 	root.add_child(info_label)
 
 	var workshop := Button.new()
-	workshop.text = "OPEN BULLET WORKSHOP"
+	workshop.text = "BULLET WORKSHOP  →"
 	workshop.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/bullet_workshop.tscn"))
 	root.add_child(workshop)
 
@@ -140,6 +140,10 @@ func _build_ui() -> void:
 	use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	use.pressed.connect(_use_selection)
 	actions.add_child(use)
+	var editor := Button.new()
+	editor.text = "PIXEL EDITOR"
+	editor.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/pixel_editor.tscn"))
+	root.add_child(editor)
 
 func _load_atlas(index: int) -> void:
 	selected_index = index

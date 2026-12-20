@@ -55,7 +55,7 @@ func _start_game() -> void:
 	get_tree().change_scene_to_packed(GAME_SCENE)
 
 func _open_pixel_editor() -> void:
-	get_tree().change_scene_to_file("res://scenes/pixel_editor.tscn")
+	get_tree().change_scene_to_file("res://scenes/rd_lab.tscn")
 
 func _show_coming_soon(feature_name: String) -> void:
 	print("%s is planned for a later milestone." % feature_name)

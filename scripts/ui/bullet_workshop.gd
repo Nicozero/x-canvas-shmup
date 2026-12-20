@@ -85,7 +85,7 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	var back := Button.new()
-	back.text = "← ATLAS LIBRARY"
+	back.text = "← LIBRARY"
 	back.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
 	header.add_child(back)
 
