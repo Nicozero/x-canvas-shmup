@@ -9,14 +9,26 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 ## Core workspace
 
 - A large central pixel canvas with nearest-neighbor scaling.
-- Compact, scrollable tool rail so controls remain usable on narrow portrait screens.
-- Clear foreground/background color controls and a compact swatch palette.
+- A compact radial tool selector replaces a long toolbar. Tap its central tool button to open the wheel; drag toward a tool to highlight it and release to select. A tap on a wheel segment also selects it.
+- The radial selector must support cancellation by releasing outside the wheel, provide a clear active-tool indicator, and use generous touch hit areas. On desktop, mouse click/drag and keyboard shortcuts remain available.
+- A Photoshop-style color panel: foreground/background color chips, a large saturation/value field, hue strip, numeric/hex color entry, swatches, recent colors, and named editable palettes. Keep the compact swatch row visible; open the full panel only on demand.
+- Keep tool options contextual to the selected radial tool rather than crowding the canvas.
 - A collapsible frame strip at the bottom for animation work.
+- A live ship preview alongside or below the canvas depending on available screen width. It composites the current sprite onto a ship preview without modifying the source artwork; support transparent-art preview, zoom, and a simple neutral preview background.
+- Preview placement must adapt to portrait and landscape layouts. On narrow screens it becomes a collapsible tab/panel so the pixel canvas remains the primary workspace.
 - Contextual tool options rather than permanently showing every setting.
 - Undo/redo controls that are easy to reach with one hand.
 - Keep the existing dark R&D Lab visual theme.
 
 ## Feature roadmap
+
+### Workspace interaction details
+
+- Radial menu opens from a dedicated tool button; the wheel must not open on ordinary canvas touches.
+- Drag-select should highlight the candidate tool before release, with haptic feedback only if supported and user-enabled.
+- Palette color picking should not steal or reinterpret canvas gestures. Closing the palette returns focus to the canvas.
+- Ship preview updates only when the artwork or preview configuration changes; do not rebuild it every frame.
+- The ship preview is a visualization aid, not a replacement for the native-resolution pixel canvas.
 
 ### Phase 1 — reliable drawing foundation
 
@@ -48,13 +60,16 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 
 ### Phase 4 — palette and image operations
 
-- Named palettes, recent colors, and palette import/export.
+- Photoshop-style color field and hue strip, foreground/background swap, hex/RGB entry, named palettes, recent colors, and palette import/export.
 - Color replace, grayscale, invert, brightness/contrast, and simple dithering.
 - Preview destructive operations before applying them.
 
-### Phase 5 — game integration
+### Phase 5 — ship preview and game integration
 
+- Preview the current sprite in a ship silhouette/slot with configurable placement and scale.
+- Support previewing the selected ship part in context while keeping the exported art separate.
 - Export transparent PNGs at native resolution.
+
 - Export sprite sheets and metadata for animation.
 - Send ship art to Hangar/Blueprint workflows and projectile art to the Bullet Workshop.
 - Keep art data separate from gameplay configuration and weapon behavior.
@@ -83,7 +98,8 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 ## Delivery gates
 
 1. Validate the current editor in Godot 4.7 before feature expansion.
-2. Implement Phase 1 in small commits and test each tool.
-3. Validate touch behavior and undo/redo on Android.
-4. Add animation only after drawing and history are stable.
-5. Add layers and image operations only after memory use is measured.
+2. Implement the radial selector, color panel, and responsive workspace as isolated UI components; test touch hit areas and gesture cancellation.
+3. Implement Phase 1 drawing tools in small commits and test each tool.
+4. Validate touch behavior, undo/redo, palette interaction, and ship preview on Android.
+5. Add animation only after drawing and history are stable.
+6. Add layers and image operations only after memory use is measured.
