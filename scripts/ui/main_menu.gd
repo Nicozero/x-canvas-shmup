@@ -32,9 +32,9 @@ func _build_menu() -> void:
 	layout.add_child(subtitle)
 
 	_add_menu_button(layout, "START GAME", _start_game)
-	_add_menu_button(layout, "PIXEL & VFX EDITOR", _open_pixel_editor)
+	_add_menu_button(layout, "R&D LAB", _open_pixel_editor)
 	_add_menu_button(layout, "HANGAR", _show_coming_soon.bind("Hangar"))
-	_add_menu_button(layout, "SAVED DESIGNS", _show_coming_soon.bind("Saved Designs"))
+	_add_menu_button(layout, "BLUEPRINT ARCHIVE", _show_coming_soon.bind("Blueprint Archive"))
 	_add_menu_button(layout, "SETTINGS", _show_coming_soon.bind("Settings"))
 
 	var footer := Label.new()
