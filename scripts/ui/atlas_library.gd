@@ -6,7 +6,7 @@ const ATLAS_ENTRIES: Array[Dictionary] = [
 	{"id":"ships_biomech", "label":"Biomechanical Ships", "path":"res://assets/ship_parts/atlases/ships_biomech.png"},
 	{"id":"ships_saucer", "label":"Saucer Ships", "path":"res://assets/ship_parts/atlases/ships_saucer.png"},
 	{"id":"ships_void", "label":"Void Ships", "path":"res://assets/ship_parts/atlases/ships_void.png"},
-	{"id":"modular_ships", "label":"Modular Ship Parts", "path":"res://assets/ship_parts/atlases/modular_ships.webp"},
+	{"id":"modular_ships", "label":"Modular Ship Parts", "path":"res://assets/ship_parts/atlases/modular_ships.png"},
 	{"id":"bullet_collection_1", "label":"Bullet Collection 1", "path":"res://assets/bullet_parts/atlases/M484BulletCollection1.png"}
 ]
 
