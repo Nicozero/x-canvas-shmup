@@ -71,6 +71,56 @@ class RadialToolSelector extends Control:
 			if y + 1 < dimensions.y: stack.append(index + dimensions.x)
 		return changed
 
+	func _draw_shape(start_pos: Vector2, end_pos: Vector2) -> void:
+		var start_index := _pixel_at(start_pos)
+		var end_index := _pixel_at(end_pos)
+		if start_index < 0 or end_index < 0: return
+		var x0 := start_index % dimensions.x
+		var y0 := floori(float(start_index) / float(dimensions.x))
+		var x1 := end_index % dimensions.x
+		var y1 := floori(float(end_index) / float(dimensions.x))
+		var changed := false
+		if active_tool == "Line":
+			var dx := absi(x1 - x0)
+			var sx := 1 if x0 < x1 else -1
+			var dy := -absi(y1 - y0)
+			var sy := 1 if y0 < y1 else -1
+			var err := dx + dy
+			while true:
+				changed = _paint_index(y0 * dimensions.x + x0) or changed
+				if x0 == x1 and y0 == y1: break
+				var twice := 2 * err
+				if twice >= dy: err += dy; x0 += sx
+				if twice <= dx: err += dx; y0 += sy
+		else:
+			var left := mini(x0, x1)
+			var right := maxi(x0, x1)
+			var top := mini(y0, y1)
+			var bottom := maxi(y0, y1)
+			if active_tool == "Rectangle":
+				for x in range(left, right + 1):
+					changed = _paint_index(top * dimensions.x + x) or changed
+					changed = _paint_index(bottom * dimensions.x + x) or changed
+				for y in range(top, bottom + 1):
+					changed = _paint_index(y * dimensions.x + left) or changed
+					changed = _paint_index(y * dimensions.x + right) or changed
+			else:
+				var rx := maxf(0.5, float(right - left) * 0.5)
+				var ry := maxf(0.5, float(bottom - top) * 0.5)
+				var cx := (float(left) + float(right)) * 0.5
+				var cy := (float(top) + float(bottom)) * 0.5
+				for y in range(top, bottom + 1):
+					for x in range(left, right + 1):
+						var nx := (float(x) - cx) / rx
+						var ny := (float(y) - cy) / ry
+						var edge := nx * nx + ny * ny
+						if edge <= 1.35 and edge >= 0.55:
+							changed = _paint_index(y * dimensions.x + x) or changed
+		if changed:
+			pixel_texture.update(pixel_image)
+			pixels_changed.emit()
+			queue_redraw()
+
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch:
 			if event.pressed:
@@ -106,6 +156,7 @@ class PixelCanvas extends Control:
 	var pan_origin := Vector2.ZERO
 	var panning := false
 	var last_pixel := -1
+	var shape_start_pos := Vector2.ZERO
 	var pixel_image: Image
 	var pixel_texture: ImageTexture
 	var checker_texture: ImageTexture
@@ -230,27 +281,35 @@ class PixelCanvas extends Control:
 				drawing = event.pressed
 				if drawing:
 					last_pixel = -1
-					if active_tool != "Eyedropper":
-						stroke_started.emit()
+					shape_start_pos = event.position
+					if active_tool != "Eyedropper": stroke_started.emit()
+					if active_tool in ["Line", "Rectangle", "Ellipse"]:
+						return
 					_apply_at(event.position)
 				else:
+					if active_tool in ["Line", "Rectangle", "Ellipse"]:
+						_draw_shape(shape_start_pos, event.position)
 					last_pixel = -1
 		elif event is InputEventMouseMotion:
 			if panning:
 				pan_offset = event.position - pan_origin
 				queue_redraw()
-			elif drawing:
+			elif drawing and active_tool not in ["Line", "Rectangle", "Ellipse"]:
 				_apply_at(event.position)
 		elif event is InputEventScreenTouch:
-			drawing = event.pressed
-			if drawing:
+			if event.pressed:
+				drawing = true
 				last_pixel = -1
-				if active_tool != "Eyedropper":
-					stroke_started.emit()
-				_apply_at(event.position)
+				shape_start_pos = event.position
+				if active_tool != "Eyedropper": stroke_started.emit()
+				if active_tool not in ["Line", "Rectangle", "Ellipse"]:
+					_apply_at(event.position)
 			else:
+				if drawing and active_tool in ["Line", "Rectangle", "Ellipse"]:
+					_draw_shape(shape_start_pos, event.position)
+				drawing = false
 				last_pixel = -1
-		elif event is InputEventScreenDrag and drawing:
+		elif event is InputEventScreenDrag and drawing and active_tool not in ["Line", "Rectangle", "Ellipse"]:
 			_apply_at(event.position)
 
 func _ready() -> void:
