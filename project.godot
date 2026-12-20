@@ -11,6 +11,8 @@ window/size/viewport_height=854
 window/size/window_width_override=480
 window/size/window_height_override=854
 window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=6
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
