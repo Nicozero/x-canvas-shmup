@@ -225,7 +225,9 @@ class PixelCanvas extends Control:
 		var x1 := end_index % dimensions.x
 		var y1 := floori(float(end_index) / float(dimensions.x))
 		var changed := false
-		if active_tool == "Line":
+		if start_index == end_index:
+			changed = _paint_index(start_index)
+		elif active_tool == "Line":
 			var dx := absi(x1 - x0)
 			var sx := 1 if x0 < x1 else -1
 			var dy := -absi(y1 - y0)
@@ -235,8 +237,12 @@ class PixelCanvas extends Control:
 				changed = _paint_index(y0 * dimensions.x + x0) or changed
 				if x0 == x1 and y0 == y1: break
 				var twice := 2 * err
-				if twice >= dy: err += dy; x0 += sx
-				if twice <= dx: err += dx; y0 += sy
+				if twice >= dy:
+					err += dy
+					x0 += sx
+				if twice <= dx:
+					err += dx
+					y0 += sy
 		else:
 			var left := mini(x0, x1)
 			var right := maxi(x0, x1)
