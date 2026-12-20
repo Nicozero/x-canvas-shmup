@@ -1,66 +1,67 @@
 {
   "schema_version": 1,
   "format": "texture_atlas_library",
-  "status": "metadata_only_binary_assets_not_yet_committed",
+  "status": "binary_assets_committed",
   "filter": "nearest",
-  "source_policy": "Keep source atlas images unchanged. Store transforms and recoloring in design data, not in the source images.",
+  "source_policy": "Atlas source files are immutable. Designs reference atlas IDs and source rectangles; per-instance transforms and recolors are stored in blueprint data.",
   "atlases": [
     {
       "id": "ships_human",
-      "source_library_file": "1000772542.png",
-      "target_path": "assets/ship_parts/atlases/ships_human.png",
+      "path": "res://assets/ship_parts/atlases/ships_human.png",
       "width": 384,
       "height": 1216,
-      "format": "png",
       "category": "ship_parts",
-      "notes": "Red, blue, yellow and green ship sheet. Region and animation frame metadata remains to be catalogued."
+      "description": "Red, blue, yellow and green human ship variants."
     },
     {
-      "id": "atlas_02",
-      "source_library_file": "1000772544.png",
-      "target_path": "assets/ship_parts/atlases/atlas_02.png",
-      "width": 672,
-      "height": 896,
-      "format": "png",
-      "category": "unclassified"
-    },
-    {
-      "id": "atlas_03",
-      "source_library_file": "1000772541.png",
-      "target_path": "assets/ship_parts/atlases/atlas_03.png",
+      "id": "ships_asteroids",
+      "path": "res://assets/ship_parts/atlases/ships_asteroids.png",
       "width": 304,
       "height": 576,
-      "format": "png",
-      "category": "effects"
+      "category": "ship_parts"
     },
     {
-      "id": "atlas_04",
-      "source_library_file": "1000772540.png",
-      "target_path": "assets/ship_parts/atlases/atlas_04.png",
-      "width": 320,
-      "height": 960,
-      "format": "png",
-      "category": "unclassified"
-    },
-    {
-      "id": "atlas_05",
-      "source_library_file": "1000772543.png",
-      "target_path": "assets/ship_parts/atlases/atlas_05.png",
+      "id": "ships_biomech",
+      "path": "res://assets/ship_parts/atlases/ships_biomech.png",
       "width": 192,
       "height": 704,
-      "format": "png",
-      "category": "unclassified"
+      "category": "ship_parts"
     },
     {
-      "id": "atlas_06",
-      "source_library_file": "1000772538.webp",
-      "target_path": "assets/ship_parts/atlases/atlas_06.webp",
-      "width": 1536,
-      "height": 1152,
-      "format": "webp",
-      "category": "mixed_assets"
+      "id": "ships_saucer",
+      "path": "res://assets/ship_parts/atlases/ships_saucer.png",
+      "width": 672,
+      "height": 896,
+      "category": "ship_parts"
+    },
+    {
+      "id": "ships_void",
+      "path": "res://assets/ship_parts/atlases/ships_void.png",
+      "width": 320,
+      "height": 960,
+      "category": "ship_parts"
+    },
+    {
+      "id": "modular_ships",
+      "path": "res://assets/ship_parts/atlases/modular_ships.png",
+      "category": "modular_parts",
+      "description": "Additional modular ship sheet; region mapping pending."
     }
   ],
-  "parts": [],
+  "parts": [
+    {
+      "id": "human_red_ship_preview",
+      "atlas": "ships_human",
+      "region": [
+        0,
+        32,
+        32,
+        48
+      ],
+      "role": "player_ship_preview",
+      "variant": "red",
+      "notes": "Initial in-game preview region; refine bounds during atlas slicing."
+    }
+  ],
   "animations": []
 }

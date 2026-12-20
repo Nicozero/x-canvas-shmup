@@ -1,16 +1,18 @@
 # Ship Parts Asset Library
 
-The library uses texture atlases. Source sheets remain unchanged; editor designs reference regions by stable IDs and store per-instance transforms separately.
+All source sheets are stored as immutable texture atlases. The R&D editor and Hangar should reference atlas IDs and source rectangles; transforms, mirroring, rotation, and recoloring belong to individual blueprint instances.
 
-## Import status
+## Imported atlases
 
-Six source images have been inventoried in the project Library and their verified dimensions are recorded in `catalog/parts.json`. The binary images have **not** been committed to this repository yet.
+- `ships_human.png` — 384×1216; red, blue, yellow and green ship variants.
+- `ships_asteroids.png` — 304×576.
+- `ships_biomech.png` — 192×704.
+- `ships_saucer.png` — 672×896.
+- `ships_void.png` — 320×960.
+- `modular_ships.png` — additional modular sheet; region slicing pending.
 
-The `ships_human` sheet is the 384×1216 image containing red, blue, yellow, and green ships.
+All images use nearest-neighbor filtering for pixel-art display. The catalog at `catalog/parts.json` is the source of truth for atlas paths and part metadata.
 
-## Next steps
+## Integration status
 
-1. Import the binary sheets at the paths listed in the catalog.
-2. Catalogue transparent sprite bounds and assign stable part IDs.
-3. For animated sprites, record frame rectangles/order, FPS, loop mode, and pivot.
-4. Use nearest-neighbor filtering for pixel-art rendering.
+The player ship now renders a region from the human atlas instead of a placeholder polygon. Its initial preview rectangle is a provisional slice and should be refined as the atlas is fully indexed. No animation frame metadata has been guessed.
