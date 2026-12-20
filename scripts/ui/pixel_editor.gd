@@ -23,24 +23,44 @@ class PixelCanvas extends Control:
 	var pan_offset := Vector2.ZERO
 	var pan_origin := Vector2.ZERO
 	var panning := false
+	var last_pixel := -1
+	var pixel_image: Image
+	var pixel_texture: ImageTexture
+	var checker_texture: ImageTexture
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		custom_minimum_size = Vector2(280, 280)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_rebuild_textures()
+
+	func _rebuild_textures() -> void:
+		pixel_image = Image.create(dimensions.x, dimensions.y, false, Image.FORMAT_RGBA8)
+		for y in dimensions.y:
+			for x in dimensions.x:
+				pixel_image.set_pixel(x, y, pixels[y * dimensions.x + x] if pixels.size() == dimensions.x * dimensions.y else Color.TRANSPARENT)
+		pixel_texture = ImageTexture.create_from_image(pixel_image)
+		var checker := Image.create(dimensions.x, dimensions.y, false, Image.FORMAT_RGBA8)
+		for y in dimensions.y:
+			for x in dimensions.x:
+				var shade := Color("#273449") if ((x / 4) + (y / 4)) % 2 == 0 else Color("#1c293b")
+				checker.set_pixel(x, y, shade)
+		checker_texture = ImageTexture.create_from_image(checker)
+		queue_redraw()
+
+	func sync_pixels(source: PackedColorArray) -> void:
+		pixels = source
+		_rebuild_textures()
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#111827"))
 		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
 		var origin := (size - Vector2(dimensions) * cell) * 0.5 + pan_offset
-		for y in dimensions.y:
-			for x in dimensions.x:
-				var rect := Rect2(origin + Vector2(x, y) * cell, Vector2.ONE * cell)
-				draw_rect(rect, Color("#273449") if (x + y) % 2 == 0 else Color("#1c293b"))
-				var c: Color = pixels[y * dimensions.x + x]
-				if c.a > 0.0:
-					draw_rect(rect, c)
-				if cell >= 7.0:
-					draw_rect(rect, Color(0.35, 0.42, 0.52, 0.32), false, 1.0)
+		var target := Rect2(origin, Vector2(dimensions) * cell)
+		if checker_texture != null:
+			draw_texture_rect(checker_texture, target, false)
+		if pixel_texture != null:
+			draw_texture_rect(pixel_texture, target, false)
 
 	func _pixel_at(pos: Vector2) -> int:
 		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
@@ -52,18 +72,60 @@ class PixelCanvas extends Control:
 			return -1
 		return y * dimensions.x + x
 
-	func _apply_at(pos: Vector2) -> void:
-		var index := _pixel_at(pos)
-		if index < 0:
+	func _paint_index(index: int) -> void:
+		if index < 0 or index >= pixels.size():
 			return
 		if active_tool == "Eyedropper":
 			paint_color = pixels[index]
-		elif active_tool == "Eraser":
-			pixels[index] = Color.TRANSPARENT
+			return
+		var next_color := Color.TRANSPARENT if active_tool == "Eraser" else paint_color
+		if pixels[index].is_equal_approx(next_color):
+			return
+		pixels[index] = next_color
+		var x := index % dimensions.x
+		var y := index / dimensions.x
+		pixel_image.set_pixel(x, y, next_color)
+
+	func _apply_at(pos: Vector2) -> void:
+		var index := _pixel_at(pos)
+		if index < 0:
+			last_pixel = -1
+			return
+		if active_tool == "Eyedropper":
+			_paint_index(index)
+			pixels_changed.emit()
+			return
+		var changed := false
+		if last_pixel < 0:
+			_paint_index(index)
+			changed = true
 		else:
-			pixels[index] = paint_color
-		queue_redraw()
-		pixels_changed.emit()
+			var x0 := last_pixel % dimensions.x
+			var y0 := last_pixel / dimensions.x
+			var x1 := index % dimensions.x
+			var y1 := index / dimensions.x
+			var dx := absi(x1 - x0)
+			var sx := 1 if x0 < x1 else -1
+			var dy := -absi(y1 - y0)
+			var sy := 1 if y0 < y1 else -1
+			var err := dx + dy
+			while true:
+				_paint_index(y0 * dimensions.x + x0)
+				changed = true
+				if x0 == x1 and y0 == y1:
+					break
+				var twice := 2 * err
+				if twice >= dy:
+					err += dy
+					x0 += sx
+				if twice <= dx:
+					err += dx
+					y0 += sy
+		last_pixel = index
+		if changed:
+			pixel_texture.update(pixel_image)
+			pixels_changed.emit()
+			queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton:
@@ -79,8 +141,12 @@ class PixelCanvas extends Control:
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				drawing = event.pressed
 				if drawing:
-					stroke_started.emit()
+					last_pixel = -1
+					if active_tool != "Eyedropper":
+						stroke_started.emit()
 					_apply_at(event.position)
+				else:
+					last_pixel = -1
 		elif event is InputEventMouseMotion:
 			if panning:
 				pan_offset = event.position - pan_origin
@@ -90,8 +156,12 @@ class PixelCanvas extends Control:
 		elif event is InputEventScreenTouch:
 			drawing = event.pressed
 			if drawing:
-				stroke_started.emit()
+				last_pixel = -1
+				if active_tool != "Eyedropper":
+					stroke_started.emit()
 				_apply_at(event.position)
+			else:
+				last_pixel = -1
 		elif event is InputEventScreenDrag and drawing:
 			_apply_at(event.position)
 
@@ -214,9 +284,8 @@ func _update_canvas() -> void:
 	if canvas_view == null: return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool
-	canvas_view.pixels = frames[frame_index]
 	canvas_view.dimensions = canvas_size
-	canvas_view.queue_redraw()
+	canvas_view.sync_pixels(frames[frame_index])
 
 func _on_pixels_changed() -> void:
 	frames[frame_index] = canvas_view.pixels
