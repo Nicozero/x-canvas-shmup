@@ -10,6 +10,65 @@ var tool := "Pencil"
 var canvas_view: PixelCanvas
 var status_label: Label
 var color_picker: ColorPickerButton
+var radial_selector: RadialToolSelector
+var ship_preview: TextureRect
+
+class RadialToolSelector extends Control:
+	signal tool_selected(tool_name: String)
+	const TOOLS := ["Pencil", "Eraser", "Eyedropper", "Line", "Rectangle", "Fill", "Mirror H", "Mirror V"]
+	var selected := 0
+	var tracking := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		z_index = 100
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.025, 0.05, 0.72))
+		var center := size * 0.5
+		draw_circle(center, 118.0, Color("#111c30"))
+		draw_arc(center, 118.0, 0.0, TAU, 64, Color("#55d6ff"), 2.0)
+		for i in TOOLS.size():
+			var angle := -PI * 0.5 + TAU * float(i) / float(TOOLS.size())
+			var point := center + Vector2(cos(angle), sin(angle)) * 82.0
+			draw_circle(point, 34.0, Color("#28506c") if i == selected else Color("#263449"))
+			draw_arc(point, 34.0, 0.0, TAU, 32, Color("#8ce7ff") if i == selected else Color("#536982"), 2.0)
+			draw_string(ThemeDB.fallback_font, point + Vector2(-29, 4), TOOLS[i], HORIZONTAL_ALIGNMENT_CENTER, 58, 10, Color.WHITE)
+		draw_circle(center, 38.0, Color("#0b1322"))
+		draw_string(ThemeDB.fallback_font, center + Vector2(-25, 4), "TOOLS", HORIZONTAL_ALIGNMENT_CENTER, 50, 12, Color("#8ce7ff"))
+
+	func _pick(pos: Vector2) -> void:
+		var delta := pos - size * 0.5
+		if delta.length() < 40.0 or delta.length() > 132.0:
+			return
+		var angle := atan2(delta.y, delta.x) + PI * 0.5
+		if angle < 0.0:
+			angle += TAU
+		selected = posmod(roundi(angle / TAU * TOOLS.size()), TOOLS.size())
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				tracking = true
+				_pick(event.position)
+			elif tracking:
+				tracking = false
+				tool_selected.emit(TOOLS[selected])
+				visible = false
+		elif event is InputEventScreenDrag and tracking:
+			_pick(event.position)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				tracking = true
+				_pick(event.position)
+			elif tracking:
+				tracking = false
+				tool_selected.emit(TOOLS[selected])
+				visible = false
+		elif event is InputEventMouseMotion and tracking:
+			_pick(event.position)
 
 class PixelCanvas extends Control:
 	signal pixels_changed
@@ -192,75 +251,149 @@ func _build_ui() -> void:
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("margin_left", 10)
+	root.add_theme_constant_override("margin_right", 10)
+	root.add_theme_constant_override("margin_top", 8)
+	root.add_theme_constant_override("margin_bottom", 8)
 	add_child(root)
+
 	var header := HBoxContainer.new()
 	root.add_child(header)
 	var title := Label.new()
-	title.text = "PIXEL LAB / X-CANVAS"
+	title.text = "X-CANVAS  /  PIXEL LAB"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 18)
 	header.add_child(title)
-	_add_button(header, "← MENU", func(): get_tree().change_scene_to_file("res://scenes/main_menu.tscn"))
-	var tools := HBoxContainer.new()
-	root.add_child(tools)
-	_add_button(tools, "PENCIL", func(): _set_tool("Pencil"))
-	_add_button(tools, "ERASER", func(): _set_tool("Eraser"))
-	_add_button(tools, "PICK", func(): _set_tool("Eyedropper"))
-	_add_button(tools, "UNDO", _undo)
-	_add_button(tools, "REDO", _redo)
+	_add_button(header, "← LAB", func(): get_tree().change_scene_to_file("res://scenes/rd_lab.tscn"))
+
+	var action_row := HBoxContainer.new()
+	root.add_child(action_row)
+	var radial_button := Button.new()
+	radial_button.text = "✥  PENCIL  ▾"
+	radial_button.custom_minimum_size = Vector2(124, 42)
+	radial_button.pressed.connect(_toggle_radial_menu)
+	action_row.add_child(radial_button)
+	_add_button(action_row, "UNDO", _undo)
+	_add_button(action_row, "REDO", _redo)
+
 	var workspace := HBoxContainer.new()
 	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	workspace.add_theme_constant_override("separation", 8)
 	root.add_child(workspace)
+
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	workspace.add_child(center)
+	var hint := Label.new()
+	hint.text = "DRAW  •  PINCH/SCROLL TO ZOOM  •  DRAG TO PAN"
+	hint.add_theme_font_size_override("font_size", 10)
+	center.add_child(hint)
+	canvas_view = PixelCanvas.new()
+	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_view.custom_minimum_size = Vector2(220, 260)
+	canvas_view.pixels_changed.connect(_on_pixels_changed)
+	canvas_view.stroke_started.connect(_push_undo)
+	center.add_child(canvas_view)
+
 	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 104
+	side.custom_minimum_size.x = 112
+	side.add_theme_constant_override("separation", 5)
 	workspace.add_child(side)
-	side.add_child(_label("COLOR"))
+	side.add_child(_label("COLOR STUDIO"))
 	color_picker = ColorPickerButton.new()
 	color_picker.color = current_color
-	color_picker.custom_minimum_size = Vector2(96, 36)
+	color_picker.custom_minimum_size = Vector2(104, 42)
 	color_picker.color_changed.connect(func(c): current_color = c; _update_canvas())
 	side.add_child(color_picker)
-	side.add_child(_label("PALETTE"))
-	for hex in ["#55d6ff", "#ffffff", "#18233f", "#ff5470", "#ffcc4d", "#7bdf9e", "#a78bfa", "#000000"]:
+
+	var chips := HBoxContainer.new()
+	side.add_child(chips)
+	var foreground := Button.new()
+	foreground.text = "FG"
+	foreground.custom_minimum_size = Vector2(48, 32)
+	foreground.add_theme_color_override("font_color", Color.BLACK)
+	foreground.add_theme_color_override("font_hover_color", Color.BLACK)
+	foreground.add_theme_stylebox_override("normal", _color_style(current_color))
+	chips.add_child(foreground)
+	var background := Button.new()
+	background.text = "BG"
+	background.custom_minimum_size = Vector2(48, 32)
+	background.add_theme_color_override("font_color", Color.WHITE)
+	background.add_theme_stylebox_override("normal", _color_style(Color("#172338")))
+	background.pressed.connect(func(): current_color = Color("#172338"); color_picker.color = current_color; _update_canvas())
+	chips.add_child(background)
+
+	side.add_child(_label("QUICK PALETTE"))
+	for hex in ["#55d6ff", "#ffffff", "#18233f", "#ff5470", "#ffcc4d", "#7bdf9e", "#a78bfa", "#000000", "#ff8a3d", "#4d6bff", "#a4b3c7", "#583c7a"]:
 		var swatch := Button.new()
-		swatch.text = "■ " + hex
-		swatch.add_theme_color_override("font_color", Color(hex))
+		swatch.text = " "
+		swatch.custom_minimum_size = Vector2(30, 27)
+		swatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		swatch.add_theme_stylebox_override("normal", _color_style(Color(hex)))
 		swatch.pressed.connect(func(): current_color = Color(hex); color_picker.color = current_color; _update_canvas())
 		side.add_child(swatch)
-	side.add_child(_label("SIZE"))
+
+	side.add_child(_label("CANVAS"))
 	var sizes := OptionButton.new()
-	for label in ["16 x 16", "32 x 32", "64 x 64", "128 x 128"]:
+	for label in ["16 × 16", "32 × 32", "64 × 64", "128 × 128"]:
 		sizes.add_item(label)
 	sizes.select(1)
 	sizes.item_selected.connect(_resize_canvas)
 	side.add_child(sizes)
 	_add_button(side, "CLEAR", _clear_frame)
 	_add_button(side, "+ FRAME", _add_frame)
-	_add_button(side, "PREV", func(): _change_frame(-1))
-	_add_button(side, "NEXT", func(): _change_frame(1))
-	var center := VBoxContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	workspace.add_child(center)
-	var hint := Label.new()
-	hint.text = "Tap/drag to draw • wheel to zoom"
-	center.add_child(hint)
-	canvas_view = PixelCanvas.new()
-	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	canvas_view.pixels_changed.connect(_on_pixels_changed)
-	canvas_view.stroke_started.connect(_push_undo)
-	center.add_child(canvas_view)
+	_add_button(side, "‹ FRAME", func(): _change_frame(-1))
+	_add_button(side, "FRAME ›", func(): _change_frame(1))
+
+	var preview_panel := PanelContainer.new()
+	preview_panel.custom_minimum_size.y = 116
+	root.add_child(preview_panel)
+	var preview_column := VBoxContainer.new()
+	preview_panel.add_child(preview_column)
+	var preview_header := Label.new()
+	preview_header.text = "LIVE SHIP PREVIEW  •  CURRENT ARTWORK"
+	preview_header.add_theme_font_size_override("font_size", 11)
+	preview_column.add_child(preview_header)
+	ship_preview = TextureRect.new()
+	ship_preview.custom_minimum_size = Vector2(100, 78)
+	ship_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ship_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ship_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ship_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	preview_column.add_child(ship_preview)
+
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
-	_add_button(footer, "ATLAS LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
-	_add_button(footer, "IMPORT PNG", _import_png)
-	_add_button(footer, "EXPORT PNG", _export_png)
+	_add_button(footer, "ASSETS", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
+	_add_button(footer, "IMPORT", _import_png)
+	_add_button(footer, "EXPORT", _export_png)
 	_add_button(footer, "SAVE", _save_project)
 	_add_button(footer, "OPEN", _open_project)
 	status_label = Label.new()
-	status_label.text = "Frame 1 / 1"
+	status_label.text = "FRAME 1 / 1  •  32 × 32"
 	root.add_child(status_label)
+
+	radial_selector = RadialToolSelector.new()
+	radial_selector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	radial_selector.visible = false
+	radial_selector.tool_selected.connect(_set_tool)
+	add_child(radial_selector)
+
+func _color_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color("#91a8c8")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(5)
+	return style
+
+func _toggle_radial_menu() -> void:
+	if radial_selector == null:
+		return
+	radial_selector.visible = not radial_selector.visible
+	radial_selector.queue_redraw()
 
 func _label(value: String) -> Label:
 	var label := Label.new()
@@ -277,6 +410,8 @@ func _add_button(parent: Control, caption: String, action: Callable) -> void:
 
 func _set_tool(value: String) -> void:
 	tool = value
+	if radial_selector != null:
+		radial_selector.visible = false
 	_update_canvas()
 	_set_status("Tool: " + value)
 
@@ -287,12 +422,21 @@ func _update_canvas() -> void:
 	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
 		canvas_view.sync_pixels(frames[frame_index])
+	_refresh_ship_preview()
 
 func _on_pixels_changed() -> void:
 	frames[frame_index] = canvas_view.pixels
+	_refresh_ship_preview()
 	if tool == "Eyedropper":
 		current_color = canvas_view.paint_color
 		color_picker.color = current_color
+
+func _refresh_ship_preview() -> void:
+	if ship_preview == null or frames.is_empty():
+		return
+	var image := _frame_to_image(frames[frame_index])
+	var texture := ImageTexture.create_from_image(image)
+	ship_preview.texture = texture
 
 func _push_undo() -> void:
 	undo_stack.append(frames[frame_index].duplicate())
