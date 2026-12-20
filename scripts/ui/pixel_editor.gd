@@ -13,6 +13,7 @@ var color_picker: ColorPickerButton
 
 class PixelCanvas extends Control:
 	signal pixels_changed
+	signal stroke_started
 	var pixels := PackedColorArray()
 	var dimensions := Vector2i(32, 32)
 	var paint_color := Color.WHITE
@@ -78,6 +79,7 @@ class PixelCanvas extends Control:
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				drawing = event.pressed
 				if drawing:
+					stroke_started.emit()
 					_apply_at(event.position)
 		elif event is InputEventMouseMotion:
 			if panning:
@@ -88,6 +90,7 @@ class PixelCanvas extends Control:
 		elif event is InputEventScreenTouch:
 			drawing = event.pressed
 			if drawing:
+				stroke_started.emit()
 				_apply_at(event.position)
 		elif event is InputEventScreenDrag and drawing:
 			_apply_at(event.position)
@@ -164,6 +167,7 @@ func _build_ui() -> void:
 	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas_view.pixels_changed.connect(_on_pixels_changed)
+	canvas_view.stroke_started.connect(_push_undo)
 	center.add_child(canvas_view)
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
