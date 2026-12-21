@@ -17,6 +17,7 @@ var status_label: Label
 var color_picker: ColorPickerButton
 var radial_selector: RadialToolSelector
 var ship_preview: TextureRect
+var gameplay_preview: GameplayPreview
 var tool_button: Button
 
 class RadialToolSelector extends Control:
@@ -25,7 +26,48 @@ class RadialToolSelector extends Control:
 	var selected := 0
 	var tracking := false
 
-	func _ready() -> void:
+	
+class GameplayPreview extends Control:
+	var ship_image: Image
+	var ship_texture: ImageTexture
+
+	func _draw() -> void:
+		var field := Vector2(480.0, 854.0)
+		var scale_factor := minf(size.x / field.x, size.y / field.y)
+		if scale_factor <= 0.0: return
+		var origin := (size - field * scale_factor) * 0.5
+		var rect := Rect2(origin, field * scale_factor)
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#080d1d"))
+		draw_rect(rect, Color("#07142e"))
+		for i in range(46):
+			var x := fposmod(float(i * 97 + 31), field.x)
+			var y := fposmod(float(i * 173 + 19), field.y)
+			var p := origin + Vector2(x, y) * scale_factor
+			draw_circle(p, maxf(0.55, scale_factor * 1.15), Color(0.45, 0.68, 1.0, 0.55))
+		for p in [Vector2(95, 245), Vector2(380, 340), Vector2(72, 560), Vector2(405, 690)]:
+			var c := origin + p * scale_factor
+			draw_circle(c, 13.0 * scale_factor, Color("#303b5b"))
+			draw_arc(c, 13.0 * scale_factor, 0.0, TAU, 20, Color("#7183ad"), maxf(0.5, scale_factor))
+		for x in [190.0, 290.0]:
+			var bullet := origin + Vector2(x, 650.0) * scale_factor
+			draw_rect(Rect2(bullet - Vector2(1.5, 13.0) * scale_factor, Vector2(3.0, 26.0) * scale_factor), Color("#51dfff"))
+		for x in [105.0, 240.0, 365.0]:
+			var enemy := origin + Vector2(x, 170.0) * scale_factor
+			draw_colored_polygon(PackedVector2Array([enemy + Vector2(0, 17) * scale_factor, enemy + Vector2(-17, -10) * scale_factor, enemy + Vector2(0, -15) * scale_factor, enemy + Vector2(17, -10) * scale_factor]), Color("#ed536d"))
+		if ship_image != null:
+			if ship_texture == null or ship_texture.get_size() != Vector2(ship_image.get_size()):
+				ship_texture = ImageTexture.create_from_image(ship_image)
+			# Gameplay draws the player into a 44x50 logical-pixel footprint.
+			var ship_rect := Rect2(origin + Vector2(218.0, 742.0) * scale_factor, Vector2(44.0, 50.0) * scale_factor)
+			draw_texture_rect(ship_texture, ship_rect, false, Color.WHITE)
+		draw_rect(rect, Color("#6479bd"), false, maxf(1.0, scale_factor * 2.0))
+
+	func set_ship_image(value: Image) -> void:
+		ship_image = value
+		ship_texture = ImageTexture.create_from_image(value) if value != null else null
+		queue_redraw()
+
+func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		z_index = 100
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -418,188 +460,198 @@ func _blank_pixels(dim: Vector2i) -> PackedColorArray:
 	return data
 
 func _build_ui() -> void:
-	# Responsive editor shell: canvas remains the dominant surface on mobile.
+	# Compact mobile-first studio: header, tools, large artboard, then preview/layers.
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 6)
-	root.add_theme_constant_override("margin_left", 8)
-	root.add_theme_constant_override("margin_right", 8)
-	root.add_theme_constant_override("margin_top", 7)
-	root.add_theme_constant_override("margin_bottom", 7)
+	root.add_theme_constant_override("separation", 5)
+	root.add_theme_constant_override("margin_left", 7)
+	root.add_theme_constant_override("margin_right", 7)
+	root.add_theme_constant_override("margin_top", 6)
+	root.add_theme_constant_override("margin_bottom", 6)
 	add_child(root)
 
 	var header := PanelContainer.new()
-	header.add_theme_stylebox_override("panel", _panel_style(Color("#151d31"), Color("#39466b")))
+	header.add_theme_stylebox_override("panel", _panel_style(Color("#10172d"), Color("#485b9b")))
 	root.add_child(header)
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 7)
 	header.add_child(header_row)
 	var brand := VBoxContainer.new()
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	brand.add_child(_styled_label("X-CANVAS  /  PIXEL EDITOR", 15, Color("#f0f3ff")))
-	brand.add_child(_styled_label("SHIP WORKSHOP  •  OFFLINE ART STUDIO", 9, Color("#8c9cbd")))
+	brand.add_child(_styled_label("X-CANVAS  /  PIXEL EDITOR", 14, Color("#f2f5ff")))
+	brand.add_child(_styled_label(document_name, 9, Color("#8da5d8")))
 	header_row.add_child(brand)
-	_add_button(header_row, "← LAB", func(): get_tree().change_scene_to_file("res://scenes/rd_lab.tscn"))
-	_add_button(header_row, "⋮", _save_project)
+	_add_button(header_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
+	_add_button(header_row, "SAVE", _save_project)
 
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 5)
-	root.add_child(actions)
-	tool_button = _make_button("✥  PENCIL  ▾", Vector2(132, 40))
+	var toolbar := PanelContainer.new()
+	toolbar.add_theme_stylebox_override("panel", _panel_style(Color("#151d38"), Color("#394b83")))
+	root.add_child(toolbar)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 4)
+	toolbar.add_child(tools)
+	tool_button = _make_button("✥  PENCIL  ▾", Vector2(112, 38))
 	tool_button.pressed.connect(_toggle_radial_menu)
-	actions.add_child(tool_button)
-	_add_button(actions, "↶", _undo)
-	_add_button(actions, "↷", _redo)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions.add_child(spacer)
-	_add_button(actions, "IMPORT", _import_png)
-	_add_button(actions, "EXPORT", _export_png)
+	tools.add_child(tool_button)
+	_add_button(tools, "↶", _undo)
+	_add_button(tools, "↷", _redo)
+	_add_button(tools, "IMPORT", _import_png)
+	_add_button(tools, "EXPORT", _export_png)
 
-	var canvas_panel := PanelContainer.new()
-	canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	canvas_panel.add_theme_stylebox_override("panel", _panel_style(Color("#10182a"), Color("#344264")))
-	root.add_child(canvas_panel)
-	var canvas_column := VBoxContainer.new()
-	canvas_column.add_theme_constant_override("separation", 4)
-	canvas_panel.add_child(canvas_column)
-	var canvas_top := HBoxContainer.new()
-	canvas_column.add_child(canvas_top)
-	canvas_top.add_child(_styled_label("ARTBOARD", 10, Color("#aab9d8")))
-	var canvas_info := _styled_label("%d × %d PX" % [canvas_size.x, canvas_size.y], 10, Color("#7fe0ff"))
-	canvas_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	canvas_top.add_child(canvas_info)
+	var artboard_panel := PanelContainer.new()
+	artboard_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	artboard_panel.add_theme_stylebox_override("panel", _panel_style(Color("#0b1225"), Color("#4b5f9b")))
+	root.add_child(artboard_panel)
+	var artboard := VBoxContainer.new()
+	artboard.add_theme_constant_override("separation", 3)
+	artboard_panel.add_child(artboard)
+	var art_header := HBoxContainer.new()
+	artboard.add_child(art_header)
+	art_header.add_child(_styled_label("ARTBOARD", 10, Color("#d5e1ff")))
+	var info := _styled_label("%d × %d PX   •   %s" % [canvas_size.x, canvas_size.y, tool.to_upper()], 9, Color("#80dfff"))
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	art_header.add_child(info)
 	canvas_view = PixelCanvas.new()
 	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	canvas_view.custom_minimum_size = Vector2(220, 260)
+	canvas_view.custom_minimum_size = Vector2(240, 300)
 	canvas_view.pixels_changed.connect(_on_pixels_changed)
 	canvas_view.stroke_started.connect(_push_undo)
-	canvas_column.add_child(canvas_view)
-
+	artboard.add_child(canvas_view)
 	var zoom_row := HBoxContainer.new()
-	canvas_column.add_child(zoom_row)
+	artboard.add_child(zoom_row)
 	_add_button(zoom_row, "−", func(): canvas_view.zoom_level = maxf(4.0, canvas_view.zoom_level - 2.0); canvas_view.queue_redraw())
-	var zoom_label := _styled_label("SCROLL TO ZOOM  •  DRAG TO DRAW", 9, Color("#8798bb"))
-	zoom_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zoom_row.add_child(zoom_label)
+	var zoom_hint := _styled_label("PINCH / SCROLL TO ZOOM  •  DRAG TO DRAW", 9, Color("#8196c5"))
+	zoom_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zoom_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zoom_row.add_child(zoom_hint)
 	_add_button(zoom_row, "+", func(): canvas_view.zoom_level = minf(40.0, canvas_view.zoom_level + 2.0); canvas_view.queue_redraw())
 	_add_button(zoom_row, "FIT", func(): canvas_view.pan_offset = Vector2.ZERO; canvas_view.zoom_level = 12.0; canvas_view.queue_redraw())
 
-	var studio := PanelContainer.new()
-	studio.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
-	root.add_child(studio)
-	var studio_column := VBoxContainer.new()
-	studio_column.add_theme_constant_override("separation", 5)
-	studio.add_child(studio_column)
-	var studio_header := HBoxContainer.new()
-	studio_column.add_child(studio_header)
-	studio_header.add_child(_styled_label("COLOR STUDIO", 12, Color("#eef2ff")))
-	var hex_label := _styled_label(current_color.to_html(true).to_upper(), 10, Color("#8ce7ff"))
-	hex_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hex_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	studio_header.add_child(hex_label)
+	var lower := HBoxContainer.new()
+	lower.custom_minimum_size.y = 174
+	lower.add_theme_constant_override("separation", 5)
+	root.add_child(lower)
+
+	var color_panel := PanelContainer.new()
+	color_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	color_panel.size_flags_stretch_ratio = 1.0
+	color_panel.add_theme_stylebox_override("panel", _panel_style(Color("#141d38"), Color("#394b83")))
+	lower.add_child(color_panel)
+	var color_col := VBoxContainer.new()
+	color_col.add_theme_constant_override("separation", 4)
+	color_panel.add_child(color_col)
+	color_col.add_child(_styled_label("COLOR + PALETTE", 10, Color("#e9efff")))
 	color_picker = ColorPickerButton.new()
 	color_picker.color = current_color
 	color_picker.custom_minimum_size = Vector2(0, 38)
 	color_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	color_picker.color_changed.connect(func(c):
 		current_color = c
-		hex_label.text = c.to_html(true).to_upper()
 		_update_canvas()
 	)
-	studio_column.add_child(color_picker)
-	var palette_scroll := ScrollContainer.new()
-	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	palette_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	palette_scroll.custom_minimum_size.y = 34
-	studio_column.add_child(palette_scroll)
-	var palette := HBoxContainer.new()
-	palette.add_theme_constant_override("separation", 5)
-	palette_scroll.add_child(palette)
+	color_col.add_child(color_picker)
+	var palette_grid := GridContainer.new()
+	palette_grid.columns = 5
+	palette_grid.add_theme_constant_override("h_separation", 4)
+	palette_grid.add_theme_constant_override("v_separation", 4)
+	color_col.add_child(palette_grid)
 	for hex in ["#F4F5FF", "#FF4D63", "#2779F5", "#FFD15C", "#39B98A", "#8748F5", "#C54DC8", "#9BAED0", "#25314D", "#0B1020"]:
 		var swatch := Button.new()
-		swatch.custom_minimum_size = Vector2(30, 30)
+		swatch.custom_minimum_size = Vector2(25, 25)
 		swatch.tooltip_text = hex
 		swatch.add_theme_stylebox_override("normal", _color_style(Color(hex)))
-		swatch.add_theme_stylebox_override("hover", _color_style(Color(hex).lightened(0.12)))
 		swatch.pressed.connect(func():
 			current_color = Color(hex)
 			color_picker.color = current_color
-			hex_label.text = hex
 			_update_canvas()
 		)
-		palette.add_child(swatch)
-
-	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 5)
-	root.add_child(utility_row)
+		palette_grid.add_child(swatch)
 	var size_picker := OptionButton.new()
+	size_picker.custom_minimum_size.y = 32
 	size_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	size_picker.custom_minimum_size.y = 36
 	for label in ["16 × 16", "32 × 32", "64 × 64", "128 × 128"]:
 		size_picker.add_item(label)
-	size_picker.select(1 if canvas_size == Vector2i(32, 32) else 2 if canvas_size == Vector2i(64, 64) else 0)
+	var size_index := 0
+	for i in [16, 32, 64, 128]:
+		if canvas_size == Vector2i(i, i): size_index = [16, 32, 64, 128].find(i)
+	size_picker.select(size_index)
 	size_picker.item_selected.connect(_resize_canvas)
-	utility_row.add_child(size_picker)
-	_add_button(utility_row, "CLEAR", _clear_frame)
-	_add_button(utility_row, "+ FRAME", _add_frame)
-	_add_button(utility_row, "LAYERS", _toggle_layer_panel)
-	_add_button(utility_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
+	color_col.add_child(size_picker)
+
+	var preview_layers := VBoxContainer.new()
+	preview_layers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_layers.size_flags_stretch_ratio = 1.25
+	preview_layers.add_theme_constant_override("separation", 4)
+	lower.add_child(preview_layers)
+	var preview_panel := PanelContainer.new()
+	preview_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#0a1530"), Color("#5964bd")))
+	preview_layers.add_child(preview_panel)
+	var preview_col := VBoxContainer.new()
+	preview_col.add_theme_constant_override("separation", 2)
+	preview_panel.add_child(preview_col)
+	var preview_head := HBoxContainer.new()
+	preview_col.add_child(preview_head)
+	preview_head.add_child(_styled_label("GAMEPLAY SCALE", 10, Color("#e8efff")))
+	var preview_note := _styled_label("480 × 854", 8, Color("#83cfff"))
+	preview_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	preview_head.add_child(preview_note)
+	gameplay_preview = GameplayPreview.new()
+	gameplay_preview.custom_minimum_size = Vector2(110, 126)
+	gameplay_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gameplay_preview.ship_image = _frame_to_image(_composite_frame(frame_index))
+	preview_col.add_child(gameplay_preview)
 
 	layer_dock = PanelContainer.new()
-	layer_dock.name = "LayerDock"
-	layer_dock.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
-	root.add_child(layer_dock)
-	var layer_column := VBoxContainer.new()
-	layer_column.add_theme_constant_override("separation", 4)
-	layer_dock.add_child(layer_column)
-	var layer_header := HBoxContainer.new()
-	layer_column.add_child(layer_header)
-	layer_header.add_child(_styled_label("LAYER STACK", 10, Color("#aab9d8")))
+	layer_dock.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layer_dock.add_theme_stylebox_override("panel", _panel_style(Color("#141d38"), Color("#394b83")))
+	preview_layers.add_child(layer_dock)
+	var layer_col := VBoxContainer.new()
+	layer_col.add_theme_constant_override("separation", 2)
+	layer_dock.add_child(layer_col)
+	var layer_head := HBoxContainer.new()
+	layer_col.add_child(layer_head)
+	layer_head.add_child(_styled_label("LAYERS", 10, Color("#e9efff")))
 	var layer_spacer := Control.new()
 	layer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layer_header.add_child(layer_spacer)
-	_add_button(layer_header, "+", _add_layer)
-	_add_button(layer_header, "DUP", _duplicate_layer)
-	_add_button(layer_header, "DEL", _delete_layer)
+	layer_head.add_child(layer_spacer)
+	_add_button(layer_head, "+", _add_layer)
+	_add_button(layer_head, "−", _delete_layer)
 	layer_list = ItemList.new()
-	layer_list.custom_minimum_size.y = 66
+	layer_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layer_list.custom_minimum_size.y = 46
 	layer_list.max_columns = 1
 	layer_list.select_mode = ItemList.SELECT_SINGLE
 	layer_list.item_selected.connect(_select_layer)
-	layer_column.add_child(layer_list)
-	var layer_actions := HBoxContainer.new()
-	layer_column.add_child(layer_actions)
-	_add_button(layer_actions, "↑", func(): _move_layer(-1))
-	_add_button(layer_actions, "↓", func(): _move_layer(1))
-	_add_button(layer_actions, "SHOW/HIDE", _toggle_layer_visibility)
-	_add_button(layer_actions, "LOCK", _toggle_layer_lock)
-	_add_button(layer_actions, "RENAME", _rename_layer)
-	var preview_panel := PanelContainer.new()
-	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
-	root.add_child(preview_panel)
-	var preview_row := HBoxContainer.new()
-	preview_row.add_theme_constant_override("separation", 9)
-	preview_panel.add_child(preview_row)
-	var preview_info := VBoxContainer.new()
-	preview_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview_info.add_child(_styled_label("LIVE SHIP PREVIEW", 10, Color("#aab9d8")))
-	preview_info.add_child(_styled_label("Current artwork • transparent PNG", 9, Color("#7889aa")))
-	preview_row.add_child(preview_info)
-	ship_preview = TextureRect.new()
-	ship_preview.custom_minimum_size = Vector2(66, 58)
-	ship_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ship_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ship_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	preview_row.add_child(ship_preview)
-	var save_button := _make_button("SAVE BLUEPRINT", Vector2(126, 44))
-	save_button.pressed.connect(_save_project)
-	preview_row.add_child(save_button)
+	layer_col.add_child(layer_list)
+	var layer_ops := HBoxContainer.new()
+	layer_col.add_child(layer_ops)
+	_add_button(layer_ops, "↑", func(): _move_layer(-1))
+	_add_button(layer_ops, "↓", func(): _move_layer(1))
+	_add_button(layer_ops, "LOCK", _toggle_layer_lock)
+	_add_button(layer_ops, "VIS", _toggle_layer_visibility)
 
-	status_label = _styled_label("FRAME 1 / 1  •  READY", 9, Color("#91a5c9"))
+	var timeline := PanelContainer.new()
+	timeline.add_theme_stylebox_override("panel", _panel_style(Color("#121a32"), Color("#394b83")))
+	root.add_child(timeline)
+	var timeline_row := HBoxContainer.new()
+	timeline_row.add_theme_constant_override("separation", 5)
+	timeline.add_child(timeline_row)
+	timeline_row.add_child(_styled_label("FRAMES", 9, Color("#aebfe7")))
+	_add_button(timeline_row, "◀", func(): _change_frame(-1))
+	var frame_label := _styled_label("%02d / %02d" % [frame_index + 1, frames.size()], 9, Color("#e9efff"))
+	frame_label.name = "FrameCounter"
+	frame_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	timeline_row.add_child(frame_label)
+	_add_button(timeline_row, "▶", func(): _change_frame(1))
+	_add_button(timeline_row, "+ FRAME", _add_frame)
+	_add_button(timeline_row, "CLEAR", _clear_frame)
+
+	status_label = _styled_label("READY  •  %s" % document_name, 9, Color("#91a5c9"))
 	root.add_child(status_label)
 
 	radial_selector = RadialToolSelector.new()
@@ -692,11 +744,13 @@ func _on_pixels_changed() -> void:
 		color_picker.color = current_color
 
 func _refresh_ship_preview() -> void:
-	if ship_preview == null or frames.is_empty():
+	if frames.is_empty():
 		return
 	var image := _frame_to_image(_composite_frame(frame_index))
 	var texture := ImageTexture.create_from_image(image)
-	ship_preview.texture = texture
+	ship_preview.texture = texture if ship_preview != null else null
+	if gameplay_preview != null:
+		gameplay_preview.set_ship_image(image)
 
 func _push_undo() -> void:
 	if layers[active_layer].locked:
