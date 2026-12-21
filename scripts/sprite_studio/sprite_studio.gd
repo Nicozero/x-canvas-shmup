@@ -6,7 +6,7 @@ const SWATCHES: Array[Color] = [
 	Color("#ff647c"), Color("#ffad5c"), Color("#f4d35e"), Color("#76d6a5"),
 	Color("#4fc3dc"), Color("#6295ff"), Color("#a58bff"), Color("#e78bd2")
 ]
-var canvas: Control
+var canvas: Variant
 var status_label: Label
 var size_picker: OptionButton
 var tool_buttons: Dictionary = {}
