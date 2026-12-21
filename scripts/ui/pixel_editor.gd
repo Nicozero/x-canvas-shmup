@@ -10,13 +10,29 @@ const EditorLayerPanel = preload("res://scripts/ui/editor_components/editor_laye
 const EditorDocumentOps = preload("res://scripts/ui/editor_components/editor_document.gd")
 const EditorHistoryStore = preload("res://scripts/ui/editor_components/editor_history.gd")
 
-var canvas_size := Vector2i(32, 32)
-var frames: Array[PackedColorArray] = []
-var layers: Array[Dictionary] = []
-var active_layer := 0
+var document: EditorDocumentOps = EditorDocumentOps.new()
+
+# Compatibility accessors keep the UI coordinator readable while the model
+# remains the single owner of document data.
+var canvas_size: Vector2i:
+	get: return document.canvas_size
+	set(value): document.canvas_size = value
+var frames: Array[PackedColorArray]:
+	get: return document.frames
+	set(value): document.frames = value
+var layers: Array[Dictionary]:
+	get: return document.layers
+	set(value): document.layers = value
+var active_layer: int:
+	get: return document.active_layer
+	set(value): document.active_layer = value
+var document_name: String:
+	get: return document.document_name
+	set(value): document.document_name = value
+var frame_index: int:
+	get: return document.frame_index
+	set(value): document.frame_index = value
 var layer_dock: PanelContainer
-var document_name := "Untitled Ship"
-var frame_index := 0
 var history: EditorHistoryStore = EditorHistoryStore.new()
 var current_color := Color("#55d6ff")
 var tool := "Pencil"
@@ -323,26 +339,10 @@ func _refresh_ship_preview() -> void:
 		gameplay_preview.set_ship_image(image)
 
 func _capture_document_state() -> Dictionary:
-	if not layers.is_empty() and active_layer >= 0 and active_layer < layers.size():
-		layers[active_layer].frames = frames
-	return {
-		"canvas_size": canvas_size,
-		"layers": EditorDocumentOps.duplicate_layers(layers),
-		"active_layer": active_layer,
-		"frame_index": frame_index,
-		"document_name": document_name
-	}
+	return document.capture_state()
 
 func _restore_document_state(state: Dictionary) -> void:
-	canvas_size = state.get("canvas_size", Vector2i(32, 32))
-	var saved_layers: Array[Dictionary] = state.get("layers", [])
-	layers = EditorDocumentOps.duplicate_layers(saved_layers)
-	if layers.is_empty():
-		layers.append({"name": "Base", "visible": true, "locked": false, "frames": [_blank_pixels(canvas_size)]})
-	active_layer = clampi(int(state.get("active_layer", 0)), 0, layers.size() - 1)
-	frames = layers[active_layer].frames
-	frame_index = clampi(int(state.get("frame_index", 0)), 0, frames.size() - 1)
-	document_name = str(state.get("document_name", "Untitled Ship"))
+	document.restore_state(state)
 	_update_canvas()
 	_refresh_layer_list()
 
@@ -375,10 +375,8 @@ func _resize_canvas(index: int) -> void:
 	_push_document_undo()
 	var values := [16, 32, 64, 128]
 	var new_size := Vector2i(values[index], values[index])
-	var old_size := canvas_size
-	canvas_size = new_size
-	EditorDocumentOps.resize_layers(layers, old_size, canvas_size)
-	frames = layers[active_layer].frames
+	document.resize_canvas(new_size)
+	frames = document.frames
 	_update_canvas()
 
 func _add_frame() -> void:
@@ -488,10 +486,10 @@ func _save_blueprint(name: String) -> void:
 	_set_status("Blueprint saved: " + name)
 
 func _composite_range(first: int, last: int) -> PackedColorArray:
-	return EditorDocumentOps.composite_range(canvas_size, layers, frame_index, first, last)
+	return document.composite_active_range(first, last)
 
 func _composite_frame(index: int) -> PackedColorArray:
-	return EditorDocumentOps.composite_frame(canvas_size, layers, index)
+	return document.composite_active_frame(index)
 
 func _open_project() -> void:
 	get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn")
@@ -507,9 +505,9 @@ func _refresh_layer_list() -> void:
 
 func _select_layer(index: int) -> void:
 	if index < 0 or index >= layers.size(): return
-	layers[active_layer].frames = frames
-	active_layer = index
-	frames = layers[active_layer].frames
+	document.sync_active_frames()
+	document.select_layer(index)
+	frames = document.frames
 	_update_canvas()
 	_refresh_layer_list()
 	_set_status("Active layer: " + str(layers[active_layer].name))
