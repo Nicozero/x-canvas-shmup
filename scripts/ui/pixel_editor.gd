@@ -95,7 +95,7 @@ class GameplayPreview extends Control:
 			var p := origin + Vector2(x, y) * scale_factor
 			draw_circle(p, maxf(0.55, scale_factor * 1.15), Color(0.45, 0.68, 1.0, 0.55))
 		for p in [Vector2(95, 245), Vector2(380, 340), Vector2(72, 560), Vector2(405, 690)]:
-			var c := origin + p * scale_factor
+			var c: Vector2 = origin + (p as Vector2) * scale_factor
 			draw_circle(c, 13.0 * scale_factor, Color("#303b5b"))
 			draw_arc(c, 13.0 * scale_factor, 0.0, TAU, 20, Color("#7183ad"), maxf(0.5, scale_factor))
 		for x in [190.0, 290.0]:
