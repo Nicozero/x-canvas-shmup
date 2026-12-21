@@ -505,7 +505,7 @@ func _build_ui() -> void:
 	ship_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ship_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview_row.add_child(ship_preview)
-	var save_button := _make_button("SAVE TO LIBRARY", Vector2(142, 44))
+	var save_button := _make_button("SAVE PROJECT", Vector2(126, 44))
 	save_button.pressed.connect(_save_project)
 	preview_row.add_child(save_button)
 
@@ -567,10 +567,8 @@ func _label(value: String) -> Label:
 	return label
 
 func _add_button(parent: Control, caption: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = caption
+	var button := _make_button(caption, Vector2(0, 36))
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 34
 	button.pressed.connect(action)
 	parent.add_child(button)
 
