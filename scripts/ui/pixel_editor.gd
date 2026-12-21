@@ -7,6 +7,8 @@ const EditorToolbar = preload("res://scripts/ui/editor_components/editor_toolbar
 const EditorPalette = preload("res://scripts/ui/editor_components/editor_palette.gd")
 const EditorTimeline = preload("res://scripts/ui/editor_components/editor_timeline.gd")
 const EditorLayerPanel = preload("res://scripts/ui/editor_components/editor_layer_panel.gd")
+const EditorDocument = preload("res://scripts/ui/editor_components/editor_document.gd")
+const EditorHistory = preload("res://scripts/ui/editor_components/editor_history.gd")
 
 var canvas_size := Vector2i(32, 32)
 var frames: Array[PackedColorArray] = []
@@ -15,8 +17,7 @@ var active_layer := 0
 var layer_dock: PanelContainer
 var document_name := "Untitled Ship"
 var frame_index := 0
-var undo_stack: Array[PackedColorArray] = []
-var redo_stack: Array[PackedColorArray] = []
+var history: EditorHistory = EditorHistory.new()
 var current_color := Color("#55d6ff")
 var tool := "Pencil"
 var canvas_view: Control
@@ -88,10 +89,7 @@ func _load_project_file(path: String) -> bool:
 	return true
 
 func _blank_pixels(dim: Vector2i) -> PackedColorArray:
-	var data := PackedColorArray()
-	data.resize(dim.x * dim.y)
-	data.fill(Color.TRANSPARENT)
-	return data
+	return EditorDocument.blank_pixels(dim)
 
 func _build_ui() -> void:
 	# Compact mobile-first studio: header, tools, large artboard, then preview/layers.
@@ -327,20 +325,16 @@ func _refresh_ship_preview() -> void:
 func _push_undo() -> void:
 	if layers[active_layer].locked:
 		return
-	undo_stack.append(frames[frame_index].duplicate())
-	if undo_stack.size() > 40: undo_stack.pop_front()
-	redo_stack.clear()
+	history.push_snapshot(frames[frame_index])
 
 func _undo() -> void:
-	if undo_stack.is_empty(): return
-	redo_stack.append(frames[frame_index].duplicate())
-	frames[frame_index] = undo_stack.pop_back()
+	if not history.can_undo(): return
+	frames[frame_index] = history.undo(frames[frame_index])
 	_update_canvas()
 
 func _redo() -> void:
-	if redo_stack.is_empty(): return
-	undo_stack.append(frames[frame_index].duplicate())
-	frames[frame_index] = redo_stack.pop_back()
+	if not history.can_redo(): return
+	frames[frame_index] = history.redo(frames[frame_index])
 	_update_canvas()
 
 func _clear_frame() -> void:
@@ -355,14 +349,7 @@ func _resize_canvas(index: int) -> void:
 	var new_size := Vector2i(values[index], values[index])
 	var old_size := canvas_size
 	canvas_size = new_size
-	for layer in layers:
-		for frame_id in layer.frames.size():
-			var old_pixels: PackedColorArray = layer.frames[frame_id]
-			var resized := _blank_pixels(canvas_size)
-			for y in mini(old_size.y, canvas_size.y):
-				for x in mini(old_size.x, canvas_size.x):
-					resized[y * canvas_size.x + x] = old_pixels[y * old_size.x + x]
-			layer.frames[frame_id] = resized
+	EditorDocument.resize_layers(layers, old_size, canvas_size)
 	frames = layers[active_layer].frames
 	_update_canvas()
 
@@ -383,11 +370,7 @@ func _set_status(message: String) -> void:
 	if status_label: status_label.text = message
 
 func _frame_to_image(data: PackedColorArray) -> Image:
-	var image := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
-	for y in canvas_size.y:
-		for x in canvas_size.x:
-			image.set_pixel(x, y, data[y * canvas_size.x + x])
-	return image
+	return EditorDocument.frame_to_image(canvas_size, data)
 
 func _export_png() -> void:
 	var path := "user://pixel_art_%d.png" % Time.get_ticks_msec()
@@ -476,23 +459,10 @@ func _save_blueprint(name: String) -> void:
 	_set_status("Blueprint saved: " + name)
 
 func _composite_range(first: int, last: int) -> PackedColorArray:
-	var result := _blank_pixels(canvas_size)
-	for layer_index in range(first, last):
-		var layer: Dictionary = layers[layer_index]
-		if not layer.visible or frame_index >= layer.frames.size(): continue
-		var pixels: PackedColorArray = layer.frames[frame_index]
-		for i in mini(result.size(), pixels.size()):
-			if pixels[i].a > 0.0: result[i] = pixels[i]
-	return result
+	return EditorDocument.composite_range(canvas_size, layers, frame_index, first, last)
 
 func _composite_frame(index: int) -> PackedColorArray:
-	var result := _blank_pixels(canvas_size)
-	for layer in layers:
-		if not layer.visible or index >= layer.frames.size(): continue
-		var pixels: PackedColorArray = layer.frames[index]
-		for i in mini(result.size(), pixels.size()):
-			if pixels[i].a > 0.0: result[i] = pixels[i]
-	return result
+	return EditorDocument.composite_frame(canvas_size, layers, index)
 
 func _open_project() -> void:
 	get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn")
