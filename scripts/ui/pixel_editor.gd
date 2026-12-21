@@ -3,6 +3,10 @@ extends Control
 const RadialToolSelector = preload("res://scripts/ui/editor_components/radial_tool_selector.gd")
 const GameplayPreview = preload("res://scripts/ui/editor_components/gameplay_preview.gd")
 const PixelCanvas = preload("res://scripts/ui/editor_components/pixel_canvas.gd")
+const EditorToolbar = preload("res://scripts/ui/editor_components/editor_toolbar.gd")
+const EditorPalette = preload("res://scripts/ui/editor_components/editor_palette.gd")
+const EditorTimeline = preload("res://scripts/ui/editor_components/editor_timeline.gd")
+const EditorLayerPanel = preload("res://scripts/ui/editor_components/editor_layer_panel.gd")
 
 var canvas_size := Vector2i(32, 32)
 var frames: Array[PackedColorArray] = []
@@ -23,6 +27,9 @@ var radial_selector: Control
 var ship_preview: TextureRect
 var gameplay_preview: Control
 var tool_button: Button
+var palette_component: Control
+var timeline_component: Control
+var layer_component: Control
 
 
 func _ready() -> void:
@@ -111,19 +118,13 @@ func _build_ui() -> void:
 	_add_button(header_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
 	_add_button(header_row, "SAVE", _save_project)
 
-	var toolbar := PanelContainer.new()
-	toolbar.add_theme_stylebox_override("panel", _panel_style(Color("#151d38"), Color("#394b83")))
+	var toolbar = EditorToolbar.new()
+	toolbar.radial_requested.connect(_toggle_radial_menu)
+	toolbar.undo_requested.connect(_undo)
+	toolbar.redo_requested.connect(_redo)
+	toolbar.import_requested.connect(_import_png)
+	toolbar.export_requested.connect(_export_png)
 	root.add_child(toolbar)
-	var tools := HBoxContainer.new()
-	tools.add_theme_constant_override("separation", 4)
-	toolbar.add_child(tools)
-	tool_button = _make_button("✥  PENCIL  ▾", Vector2(112, 38))
-	tool_button.pressed.connect(_toggle_radial_menu)
-	tools.add_child(tool_button)
-	_add_button(tools, "↶", _undo)
-	_add_button(tools, "↷", _redo)
-	_add_button(tools, "IMPORT", _import_png)
-	_add_button(tools, "EXPORT", _export_png)
 
 	var artboard_panel := PanelContainer.new()
 	artboard_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -161,51 +162,15 @@ func _build_ui() -> void:
 	lower.add_theme_constant_override("separation", 5)
 	root.add_child(lower)
 
-	var color_panel := PanelContainer.new()
-	color_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	color_panel.size_flags_stretch_ratio = 1.0
-	color_panel.add_theme_stylebox_override("panel", _panel_style(Color("#141d38"), Color("#394b83")))
-	lower.add_child(color_panel)
-	var color_col := VBoxContainer.new()
-	color_col.add_theme_constant_override("separation", 4)
-	color_panel.add_child(color_col)
-	color_col.add_child(_styled_label("COLOR + PALETTE", 10, Color("#e9efff")))
-	color_picker = ColorPickerButton.new()
-	color_picker.color = current_color
-	color_picker.custom_minimum_size = Vector2(0, 38)
-	color_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	color_picker.color_changed.connect(func(c):
+	palette_component = EditorPalette.new()
+	palette_component.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	palette_component.size_flags_stretch_ratio = 1.0
+	palette_component.color_selected.connect(func(c: Color):
 		current_color = c
 		_update_canvas()
 	)
-	color_col.add_child(color_picker)
-	var palette_grid := GridContainer.new()
-	palette_grid.columns = 5
-	palette_grid.add_theme_constant_override("h_separation", 4)
-	palette_grid.add_theme_constant_override("v_separation", 4)
-	color_col.add_child(palette_grid)
-	for hex in ["#F4F5FF", "#FF4D63", "#2779F5", "#FFD15C", "#39B98A", "#8748F5", "#C54DC8", "#9BAED0", "#25314D", "#0B1020"]:
-		var swatch := Button.new()
-		swatch.custom_minimum_size = Vector2(25, 25)
-		swatch.tooltip_text = hex
-		swatch.add_theme_stylebox_override("normal", _color_style(Color(hex)))
-		swatch.pressed.connect(func():
-			current_color = Color(hex)
-			color_picker.color = current_color
-			_update_canvas()
-		)
-		palette_grid.add_child(swatch)
-	var size_picker := OptionButton.new()
-	size_picker.custom_minimum_size.y = 32
-	size_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for label in ["16 × 16", "32 × 32", "64 × 64", "128 × 128"]:
-		size_picker.add_item(label)
-	var size_index := 0
-	for i in [16, 32, 64, 128]:
-		if canvas_size == Vector2i(i, i): size_index = [16, 32, 64, 128].find(i)
-	size_picker.select(size_index)
-	size_picker.item_selected.connect(_resize_canvas)
-	color_col.add_child(size_picker)
+	palette_component.resize_requested.connect(_resize_canvas)
+	lower.add_child(palette_component)
 
 	var preview_layers := HBoxContainer.new()
 	preview_layers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -233,52 +198,23 @@ func _build_ui() -> void:
 	gameplay_preview.ship_image = _frame_to_image(_composite_frame(frame_index))
 	preview_col.add_child(gameplay_preview)
 
-	layer_dock = PanelContainer.new()
-	layer_dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layer_dock.size_flags_stretch_ratio = 1.2
-	layer_dock.add_theme_stylebox_override("panel", _panel_style(Color("#141d38"), Color("#394b83")))
-	preview_layers.add_child(layer_dock)
-	var layer_col := VBoxContainer.new()
-	layer_col.add_theme_constant_override("separation", 2)
-	layer_dock.add_child(layer_col)
-	var layer_head := HBoxContainer.new()
-	layer_col.add_child(layer_head)
-	layer_head.add_child(_styled_label("LAYERS", 10, Color("#e9efff")))
-	var layer_spacer := Control.new()
-	layer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layer_head.add_child(layer_spacer)
-	_add_button(layer_head, "+", _add_layer)
-	_add_button(layer_head, "−", _delete_layer)
-	layer_list = ItemList.new()
-	layer_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layer_list.custom_minimum_size.y = 46
-	layer_list.max_columns = 1
-	layer_list.select_mode = ItemList.SELECT_SINGLE
-	layer_list.item_selected.connect(_select_layer)
-	layer_col.add_child(layer_list)
-	var layer_ops := HBoxContainer.new()
-	layer_col.add_child(layer_ops)
-	_add_button(layer_ops, "↑", func(): _move_layer(-1))
-	_add_button(layer_ops, "↓", func(): _move_layer(1))
-	_add_button(layer_ops, "LOCK", _toggle_layer_lock)
-	_add_button(layer_ops, "VIS", _toggle_layer_visibility)
+	layer_component = EditorLayerPanel.new()
+	layer_component.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_component.size_flags_stretch_ratio = 1.2
+	layer_component.layer_selected.connect(_select_layer)
+	layer_component.add_requested.connect(_add_layer)
+	layer_component.delete_requested.connect(_delete_layer)
+	layer_component.move_requested.connect(_move_layer)
+	layer_component.lock_requested.connect(_toggle_layer_lock)
+	layer_component.visibility_requested.connect(_toggle_layer_visibility)
+	layer_dock = layer_component
+	preview_layers.add_child(layer_component)
 
-	var timeline := PanelContainer.new()
-	timeline.add_theme_stylebox_override("panel", _panel_style(Color("#121a32"), Color("#394b83")))
-	root.add_child(timeline)
-	var timeline_row := HBoxContainer.new()
-	timeline_row.add_theme_constant_override("separation", 5)
-	timeline.add_child(timeline_row)
-	timeline_row.add_child(_styled_label("FRAMES", 9, Color("#aebfe7")))
-	_add_button(timeline_row, "◀", func(): _change_frame(-1))
-	var frame_label := _styled_label("%02d / %02d" % [frame_index + 1, frames.size()], 9, Color("#e9efff"))
-	frame_label.name = "FrameCounter"
-	frame_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	timeline_row.add_child(frame_label)
-	_add_button(timeline_row, "▶", func(): _change_frame(1))
-	_add_button(timeline_row, "+ FRAME", _add_frame)
-	_add_button(timeline_row, "CLEAR", _clear_frame)
+	timeline_component = EditorTimeline.new()
+	timeline_component.frame_changed.connect(_change_frame)
+	timeline_component.frame_added.connect(_add_frame)
+	timeline_component.frame_cleared.connect(_clear_frame)
+	root.add_child(timeline_component)
 
 	status_label = _styled_label("READY  •  %s" % document_name, 9, Color("#91a5c9"))
 	root.add_child(status_label)
