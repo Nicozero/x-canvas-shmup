@@ -339,24 +339,59 @@ class PixelCanvas extends Control:
 			_apply_at(event.position)
 
 func _ready() -> void:
-	var atlas_import := Image.load_from_file("user://atlas_selection.png")
-	if atlas_import != null:
-		atlas_import.convert(Image.FORMAT_RGBA8)
-		canvas_size = Vector2i(atlas_import.get_width(), atlas_import.get_height())
-		var imported_pixels := PackedColorArray()
-		imported_pixels.resize(canvas_size.x * canvas_size.y)
-		for y in canvas_size.y:
-			for x in canvas_size.x:
-				imported_pixels[y * canvas_size.x + x] = atlas_import.get_pixel(x, y)
-		frames.append(imported_pixels)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://atlas_selection.png"))
+	var staged := "user://pixel_project.json"
+	if FileAccess.file_exists(staged) and _load_project_file(staged):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(staged))
 	else:
-		frames.append(_blank_pixels(canvas_size))
+		var atlas_import := Image.load_from_file("user://atlas_selection.png")
+		if atlas_import != null:
+			atlas_import.convert(Image.FORMAT_RGBA8)
+			canvas_size = Vector2i(atlas_import.get_width(), atlas_import.get_height())
+			var imported_pixels := PackedColorArray()
+			imported_pixels.resize(canvas_size.x * canvas_size.y)
+			for y in canvas_size.y:
+				for x in canvas_size.x:
+					imported_pixels[y * canvas_size.x + x] = atlas_import.get_pixel(x, y)
+			frames.append(imported_pixels)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path("user://atlas_selection.png"))
+		else:
+			frames.append(_blank_pixels(canvas_size))
+		layers = [{"name": "Base", "visible": true, "locked": false, "frames": frames}]
+		frames = layers[0].frames
 	_build_ui()
-	layers = [{"name": "Base", "visible": true, "locked": false, "frames": frames}]
-	frames = layers[0].frames
 	_update_canvas()
 	_refresh_layer_list()
+
+func _load_project_file(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null: return false
+	var parsed = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY: return false
+	canvas_size = Vector2i(int(parsed.get("width", 32)), int(parsed.get("height", 32)))
+	document_name = str(parsed.get("name", "Untitled Ship"))
+	layers.clear()
+	var saved_layers = parsed.get("layers", [])
+	if typeof(saved_layers) == TYPE_ARRAY and not saved_layers.is_empty():
+		for saved in saved_layers:
+			var layer_frames: Array[PackedColorArray] = []
+			for colors in saved.get("frames", []):
+				var pixels := PackedColorArray()
+				for hex in colors: pixels.append(Color.html(str(hex)))
+				layer_frames.append(pixels)
+			if layer_frames.is_empty(): layer_frames.append(_blank_pixels(canvas_size))
+			layers.append({"name": str(saved.get("name", "Layer")), "visible": bool(saved.get("visible", true)), "locked": bool(saved.get("locked", false)), "frames": layer_frames})
+	else:
+		var old_frames: Array[PackedColorArray] = []
+		for colors in parsed.get("frames", []):
+			var pixels := PackedColorArray()
+			for hex in colors: pixels.append(Color.html(str(hex)))
+			old_frames.append(pixels)
+		if old_frames.is_empty(): old_frames.append(_blank_pixels(canvas_size))
+		layers.append({"name": "Base", "visible": true, "locked": false, "frames": old_frames})
+	active_layer = clampi(int(parsed.get("active_layer", 0)), 0, layers.size() - 1)
+	frames = layers[active_layer].frames
+	frame_index = clampi(int(parsed.get("frame_index", 0)), 0, frames.size() - 1)
+	return true
 
 func _blank_pixels(dim: Vector2i) -> PackedColorArray:
 	var data := PackedColorArray()
@@ -620,9 +655,10 @@ func _set_tool(value: String) -> void:
 func _update_canvas() -> void:
 	if canvas_view == null: return
 	canvas_view.paint_color = current_color
-	canvas_view.active_tool = tool
+	canvas_view.active_tool = tool if not layers[active_layer].locked else "Locked"
+	canvas_view.mouse_filter = Control.MOUSE_FILTER_STOP if not layers[active_layer].locked else Control.MOUSE_FILTER_IGNORE
 	var composite := _composite_frame(frame_index)
-	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != composite.size() or canvas_view.pixels != frames[frame_index]:
+	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
 		canvas_view.sync_pixels(frames[frame_index])
 	_refresh_ship_preview()
@@ -638,7 +674,7 @@ func _on_pixels_changed() -> void:
 func _refresh_ship_preview() -> void:
 	if ship_preview == null or frames.is_empty():
 		return
-	var image := _frame_to_image(frames[frame_index])
+	var image := _frame_to_image(_composite_frame(frame_index))
 	var texture := ImageTexture.create_from_image(image)
 	ship_preview.texture = texture
 
@@ -708,7 +744,7 @@ func _frame_to_image(data: PackedColorArray) -> Image:
 
 func _export_png() -> void:
 	var path := "user://pixel_art_%d.png" % Time.get_ticks_msec()
-	var err := _frame_to_image(frames[frame_index]).save_png(path)
+	var err := _frame_to_image(_composite_frame(frame_index)).save_png(path)
 	_set_status("PNG: " + path if err == OK else "PNG export failed")
 
 func _import_png() -> void:
