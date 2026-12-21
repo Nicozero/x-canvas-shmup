@@ -12,7 +12,6 @@ var canvas_size := Vector2i(32, 32)
 var frames: Array[PackedColorArray] = []
 var layers: Array[Dictionary] = []
 var active_layer := 0
-var layer_list: ItemList
 var layer_dock: PanelContainer
 var document_name := "Untitled Ship"
 var frame_index := 0
@@ -26,7 +25,6 @@ var color_picker: ColorPickerButton
 var radial_selector: Control
 var ship_preview: TextureRect
 var gameplay_preview: Control
-var tool_button: Button
 var palette_component: EditorPalette
 var timeline_component: EditorTimeline
 var layer_component: EditorLayerPanel
