@@ -93,6 +93,8 @@ class PixelCanvas extends Control:
 	var pixel_image: Image
 	var pixel_texture: ImageTexture
 	var checker_texture: ImageTexture
+	var underlay_texture: ImageTexture
+	var overlay_texture: ImageTexture
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -118,6 +120,17 @@ class PixelCanvas extends Control:
 		pixels = source
 		_rebuild_textures()
 
+	func set_layer_context(underlay: PackedColorArray, overlay: PackedColorArray) -> void:
+		underlay_texture = _texture_from_pixels(underlay)
+		overlay_texture = _texture_from_pixels(overlay)
+		queue_redraw()
+
+	func _texture_from_pixels(source: PackedColorArray) -> ImageTexture:
+		var image := Image.create(dimensions.x, dimensions.y, false, Image.FORMAT_RGBA8)
+		for i in mini(source.size(), dimensions.x * dimensions.y):
+			image.set_pixel(i % dimensions.x, floori(float(i) / float(dimensions.x)), source[i])
+		return ImageTexture.create_from_image(image)
+
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#111827"))
 		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
@@ -125,8 +138,12 @@ class PixelCanvas extends Control:
 		var target := Rect2(origin, Vector2(dimensions) * cell)
 		if checker_texture != null:
 			draw_texture_rect(checker_texture, target, false)
+		if underlay_texture != null:
+			draw_texture_rect(underlay_texture, target, false)
 		if pixel_texture != null:
 			draw_texture_rect(pixel_texture, target, false)
+		if overlay_texture != null:
+			draw_texture_rect(overlay_texture, target, false)
 
 	func _pixel_at(pos: Vector2) -> int:
 		var cell := minf(minf((size.x - 24.0) / dimensions.x, (size.y - 24.0) / dimensions.y), zoom_level)
@@ -661,12 +678,14 @@ func _update_canvas() -> void:
 	var composite := _composite_frame(frame_index)
 	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
-		canvas_view.sync_pixels(frames[frame_index])
+			canvas_view.sync_pixels(frames[frame_index])
+	canvas_view.set_layer_context(_composite_range(0, active_layer), _composite_range(active_layer + 1, layers.size()))
 	_refresh_ship_preview()
 
 func _on_pixels_changed() -> void:
 	frames[frame_index] = canvas_view.pixels
 	layers[active_layer].frames = frames
+	canvas_view.set_layer_context(_composite_range(0, active_layer), _composite_range(active_layer + 1, layers.size()))
 	_refresh_ship_preview()
 	if tool == "Eyedropper":
 		current_color = canvas_view.paint_color
@@ -829,6 +848,16 @@ func _save_blueprint(name: String) -> void:
 	var index_file := FileAccess.open(index_path, FileAccess.WRITE)
 	if index_file: index_file.store_string(JSON.stringify(entries, "\\t"))
 	_set_status("Blueprint saved: " + name)
+
+func _composite_range(first: int, last: int) -> PackedColorArray:
+	var result := _blank_pixels(canvas_size)
+	for layer_index in range(first, last):
+		var layer: Dictionary = layers[layer_index]
+		if not layer.visible or frame_index >= layer.frames.size(): continue
+		var pixels: PackedColorArray = layer.frames[frame_index]
+		for i in mini(result.size(), pixels.size()):
+			if pixels[i].a > 0.0: result[i] = pixels[i]
+	return result
 
 func _composite_frame(index: int) -> PackedColorArray:
 	var result := _blank_pixels(canvas_size)
