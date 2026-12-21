@@ -7,8 +7,8 @@ const EditorToolbar = preload("res://scripts/ui/editor_components/editor_toolbar
 const EditorPalette = preload("res://scripts/ui/editor_components/editor_palette.gd")
 const EditorTimeline = preload("res://scripts/ui/editor_components/editor_timeline.gd")
 const EditorLayerPanel = preload("res://scripts/ui/editor_components/editor_layer_panel.gd")
-const EditorDocument = preload("res://scripts/ui/editor_components/editor_document.gd")
-const EditorHistory = preload("res://scripts/ui/editor_components/editor_history.gd")
+const EditorDocumentOps = preload("res://scripts/ui/editor_components/editor_document.gd")
+const EditorHistoryStore = preload("res://scripts/ui/editor_components/editor_history.gd")
 
 var canvas_size := Vector2i(32, 32)
 var frames: Array[PackedColorArray] = []
@@ -17,7 +17,7 @@ var active_layer := 0
 var layer_dock: PanelContainer
 var document_name := "Untitled Ship"
 var frame_index := 0
-var history: EditorHistory = EditorHistory.new()
+var history: EditorHistoryStore = EditorHistoryStore.new()
 var current_color := Color("#55d6ff")
 var tool := "Pencil"
 var canvas_view: Control
@@ -89,7 +89,7 @@ func _load_project_file(path: String) -> bool:
 	return true
 
 func _blank_pixels(dim: Vector2i) -> PackedColorArray:
-	return EditorDocument.blank_pixels(dim)
+	return EditorDocumentOps.blank_pixels(dim)
 
 func _build_ui() -> void:
 	# Compact mobile-first studio: header, tools, large artboard, then preview/layers.
@@ -327,7 +327,7 @@ func _capture_document_state() -> Dictionary:
 		layers[active_layer].frames = frames
 	return {
 		"canvas_size": canvas_size,
-		"layers": EditorDocument.duplicate_layers(layers),
+		"layers": EditorDocumentOps.duplicate_layers(layers),
 		"active_layer": active_layer,
 		"frame_index": frame_index,
 		"document_name": document_name
@@ -336,7 +336,7 @@ func _capture_document_state() -> Dictionary:
 func _restore_document_state(state: Dictionary) -> void:
 	canvas_size = state.get("canvas_size", Vector2i(32, 32))
 	var saved_layers: Array[Dictionary] = state.get("layers", [])
-	layers = EditorDocument.duplicate_layers(saved_layers)
+	layers = EditorDocumentOps.duplicate_layers(saved_layers)
 	if layers.is_empty():
 		layers.append({"name": "Base", "visible": true, "locked": false, "frames": [_blank_pixels(canvas_size)]})
 	active_layer = clampi(int(state.get("active_layer", 0)), 0, layers.size() - 1)
@@ -377,7 +377,7 @@ func _resize_canvas(index: int) -> void:
 	var new_size := Vector2i(values[index], values[index])
 	var old_size := canvas_size
 	canvas_size = new_size
-	EditorDocument.resize_layers(layers, old_size, canvas_size)
+	EditorDocumentOps.resize_layers(layers, old_size, canvas_size)
 	frames = layers[active_layer].frames
 	_update_canvas()
 
@@ -399,7 +399,7 @@ func _set_status(message: String) -> void:
 	if status_label: status_label.text = message
 
 func _frame_to_image(data: PackedColorArray) -> Image:
-	return EditorDocument.frame_to_image(canvas_size, data)
+	return EditorDocumentOps.frame_to_image(canvas_size, data)
 
 func _export_png() -> void:
 	var path := "user://pixel_art_%d.png" % Time.get_ticks_msec()
@@ -488,10 +488,10 @@ func _save_blueprint(name: String) -> void:
 	_set_status("Blueprint saved: " + name)
 
 func _composite_range(first: int, last: int) -> PackedColorArray:
-	return EditorDocument.composite_range(canvas_size, layers, frame_index, first, last)
+	return EditorDocumentOps.composite_range(canvas_size, layers, frame_index, first, last)
 
 func _composite_frame(index: int) -> PackedColorArray:
-	return EditorDocument.composite_frame(canvas_size, layers, index)
+	return EditorDocumentOps.composite_frame(canvas_size, layers, index)
 
 func _open_project() -> void:
 	get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn")
