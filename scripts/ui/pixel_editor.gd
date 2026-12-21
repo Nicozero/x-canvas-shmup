@@ -75,35 +75,14 @@ func _ready() -> void:
 
 func _load_project_file(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null: return false
+	if file == null:
+		return false
 	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY: return false
-	canvas_size = Vector2i(int(parsed.get("width", 32)), int(parsed.get("height", 32)))
-	document_name = str(parsed.get("name", "Untitled Ship"))
-	layers.clear()
-	var saved_layers = parsed.get("layers", [])
-	if typeof(saved_layers) == TYPE_ARRAY and not saved_layers.is_empty():
-		for saved in saved_layers:
-			var layer_frames: Array[PackedColorArray] = []
-			for colors in saved.get("frames", []):
-				var pixels := PackedColorArray()
-				for hex in colors: pixels.append(Color.html(str(hex)))
-				layer_frames.append(pixels)
-			if layer_frames.is_empty(): layer_frames.append(_blank_pixels(canvas_size))
-			layers.append({"name": str(saved.get("name", "Layer")), "visible": bool(saved.get("visible", true)), "locked": bool(saved.get("locked", false)), "frames": layer_frames})
-	else:
-		var old_frames: Array[PackedColorArray] = []
-		for colors in parsed.get("frames", []):
-			var pixels := PackedColorArray()
-			for hex in colors: pixels.append(Color.html(str(hex)))
-			old_frames.append(pixels)
-		if old_frames.is_empty(): old_frames.append(_blank_pixels(canvas_size))
-		layers.append({"name": "Base", "visible": true, "locked": false, "frames": old_frames})
-	active_layer = clampi(int(parsed.get("active_layer", 0)), 0, layers.size() - 1)
-	frames = layers[active_layer].frames
-	frame_index = clampi(int(parsed.get("frame_index", 0)), 0, frames.size() - 1)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	if not document.load_dictionary(parsed):
+		return false
 	return true
-
 func _blank_pixels(dim: Vector2i) -> PackedColorArray:
 	return EditorDocumentOps.blank_pixels(dim)
 
@@ -453,14 +432,8 @@ func _save_blueprint(name: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var safe_name := name.to_lower().replace(" ", "_").validate_filename()
 	var base := dir + "/" + safe_name
-	var payload := {"schema_version": 2, "name": name, "width": canvas_size.x, "height": canvas_size.y, "frame_index": frame_index, "active_layer": active_layer, "layers": []}
-	for layer in layers:
-		var layer_data := {"name": layer.name, "visible": layer.visible, "locked": layer.locked, "frames": []}
-		for frame in layer.frames:
-			var colors: Array[String] = []
-			for c in frame: colors.append(c.to_html(true))
-			layer_data.frames.append(colors)
-		payload.layers.append(layer_data)
+	document.sync_active_frames()
+	var payload := document.to_dictionary()
 	var file := FileAccess.open(base + ".json", FileAccess.WRITE)
 	if file == null:
 		_set_status("Could not save blueprint")
