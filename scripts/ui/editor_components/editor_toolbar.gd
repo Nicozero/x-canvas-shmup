@@ -5,6 +5,8 @@ signal redo_requested
 signal import_requested
 signal export_requested
 
+var tool_button: Button
+
 func _ready() -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#151d38")
@@ -15,16 +17,21 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	add_child(row)
-	_add(row, "✥  PENCIL  ▾", radial_requested.emit, Vector2(112, 38))
+	tool_button = _add(row, "✥  PENCIL  ▾", radial_requested.emit, Vector2(112, 38))
 	_add(row, "↶", undo_requested.emit)
 	_add(row, "↷", redo_requested.emit)
 	_add(row, "IMPORT", import_requested.emit)
 	_add(row, "EXPORT", export_requested.emit)
 
-func _add(parent: Control, caption: String, callback: Callable, minimum := Vector2.ZERO) -> void:
+func set_active_tool(value: String) -> void:
+	if tool_button != null:
+		tool_button.text = "✥  " + value.to_upper() + "  ▾"
+
+func _add(parent: Control, caption: String, callback: Callable, minimum := Vector2.ZERO) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size = minimum
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	return button
