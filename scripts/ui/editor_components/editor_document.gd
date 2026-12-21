@@ -183,7 +183,7 @@ func load_dictionary(data: Dictionary) -> bool:
 	var saved_layers = data.get("layers", [])
 	if saved_layers is Array and not saved_layers.is_empty():
 		for saved in saved_layers:
-			if not saved is Dictionary:
+			if not (saved is Dictionary):
 				continue
 			var decoded_frames: Array[PackedColorArray] = []
 			var frame_list = saved.get("frames", [])
@@ -228,7 +228,7 @@ func load_dictionary(data: Dictionary) -> bool:
 
 func _decode_frame(color_list: Variant) -> PackedColorArray:
 	var pixels := blank_pixels(canvas_size)
-	if not color_list is Array:
+	if not (color_list is Array):
 		return pixels
 	var count := mini(color_list.size(), pixels.size())
 	for index in count:
