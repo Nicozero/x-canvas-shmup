@@ -576,6 +576,7 @@ func _build_ui() -> void:
 	_add_button(layer_actions, "↑", func(): _move_layer(-1))
 	_add_button(layer_actions, "↓", func(): _move_layer(1))
 	_add_button(layer_actions, "SHOW/HIDE", _toggle_layer_visibility)
+	_add_button(layer_actions, "LOCK", _toggle_layer_lock)
 	_add_button(layer_actions, "RENAME", _rename_layer)
 	var preview_panel := PanelContainer.new()
 	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
@@ -916,6 +917,12 @@ func _toggle_layer_visibility() -> void:
 	layers[active_layer].visible = not layers[active_layer].visible
 	_update_canvas()
 	_refresh_layer_list()
+
+func _toggle_layer_lock() -> void:
+	layers[active_layer].locked = not layers[active_layer].locked
+	_update_canvas()
+	_refresh_layer_list()
+	_set_status("Layer locked" if layers[active_layer].locked else "Layer unlocked")
 
 func _rename_layer() -> void:
 	var dialog := ConfirmationDialog.new()
