@@ -358,131 +358,158 @@ func _blank_pixels(dim: Vector2i) -> PackedColorArray:
 	return data
 
 func _build_ui() -> void:
+	# Responsive editor shell: canvas remains the dominant surface on mobile.
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_theme_constant_override("separation", 6)
-	root.add_theme_constant_override("margin_left", 10)
-	root.add_theme_constant_override("margin_right", 10)
-	root.add_theme_constant_override("margin_top", 8)
-	root.add_theme_constant_override("margin_bottom", 8)
+	root.add_theme_constant_override("margin_left", 8)
+	root.add_theme_constant_override("margin_right", 8)
+	root.add_theme_constant_override("margin_top", 7)
+	root.add_theme_constant_override("margin_bottom", 7)
 	add_child(root)
 
-	var header := HBoxContainer.new()
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel", _panel_style(Color("#151d31"), Color("#39466b")))
 	root.add_child(header)
-	var title := Label.new()
-	title.text = "X-CANVAS  /  PIXEL LAB"
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 18)
-	header.add_child(title)
-	_add_button(header, "← LAB", func(): get_tree().change_scene_to_file("res://scenes/rd_lab.tscn"))
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 7)
+	header.add_child(header_row)
+	var brand := VBoxContainer.new()
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand.add_child(_styled_label("X-CANVAS  /  PIXEL EDITOR", 15, Color("#f0f3ff")))
+	brand.add_child(_styled_label("SHIP WORKSHOP  •  OFFLINE ART STUDIO", 9, Color("#8c9cbd")))
+	header_row.add_child(brand)
+	_add_button(header_row, "← LAB", func(): get_tree().change_scene_to_file("res://scenes/rd_lab.tscn"))
+	_add_button(header_row, "⋮", _save_project)
 
-	var action_row := HBoxContainer.new()
-	root.add_child(action_row)
-	tool_button = Button.new()
-	tool_button.text = "✥  PENCIL  ▾"
-	tool_button.custom_minimum_size = Vector2(124, 42)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 5)
+	root.add_child(actions)
+	tool_button = _make_button("✥  PENCIL  ▾", Vector2(132, 40))
 	tool_button.pressed.connect(_toggle_radial_menu)
-	action_row.add_child(tool_button)
-	_add_button(action_row, "UNDO", _undo)
-	_add_button(action_row, "REDO", _redo)
+	actions.add_child(tool_button)
+	_add_button(actions, "↶", _undo)
+	_add_button(actions, "↷", _redo)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(spacer)
+	_add_button(actions, "IMPORT", _import_png)
+	_add_button(actions, "EXPORT", _export_png)
 
-	var workspace := HBoxContainer.new()
-	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	workspace.add_theme_constant_override("separation", 8)
-	root.add_child(workspace)
-
-	var center := VBoxContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	workspace.add_child(center)
-	var hint := Label.new()
-	hint.text = "DRAW  •  PINCH/SCROLL TO ZOOM  •  DRAG TO PAN"
-	hint.add_theme_font_size_override("font_size", 10)
-	center.add_child(hint)
+	var canvas_panel := PanelContainer.new()
+	canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_panel.add_theme_stylebox_override("panel", _panel_style(Color("#10182a"), Color("#344264")))
+	root.add_child(canvas_panel)
+	var canvas_column := VBoxContainer.new()
+	canvas_column.add_theme_constant_override("separation", 4)
+	canvas_panel.add_child(canvas_column)
+	var canvas_top := HBoxContainer.new()
+	canvas_column.add_child(canvas_top)
+	canvas_top.add_child(_styled_label("ARTBOARD", 10, Color("#aab9d8")))
+	var canvas_info := _styled_label("%d × %d PX" % [canvas_size.x, canvas_size.y], 10, Color("#7fe0ff"))
+	canvas_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	canvas_top.add_child(canvas_info)
 	canvas_view = PixelCanvas.new()
 	canvas_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas_view.custom_minimum_size = Vector2(220, 260)
 	canvas_view.pixels_changed.connect(_on_pixels_changed)
 	canvas_view.stroke_started.connect(_push_undo)
-	center.add_child(canvas_view)
+	canvas_column.add_child(canvas_view)
 
-	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 112
-	side.add_theme_constant_override("separation", 5)
-	workspace.add_child(side)
-	side.add_child(_label("COLOR STUDIO"))
+	var zoom_row := HBoxContainer.new()
+	canvas_column.add_child(zoom_row)
+	_add_button(zoom_row, "−", func(): canvas_view.zoom_level = maxf(4.0, canvas_view.zoom_level - 2.0); canvas_view.queue_redraw())
+	var zoom_label := _styled_label("SCROLL TO ZOOM  •  DRAG TO DRAW", 9, Color("#8798bb"))
+	zoom_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zoom_row.add_child(zoom_label)
+	_add_button(zoom_row, "+", func(): canvas_view.zoom_level = minf(40.0, canvas_view.zoom_level + 2.0); canvas_view.queue_redraw())
+	_add_button(zoom_row, "FIT", func(): canvas_view.pan_offset = Vector2.ZERO; canvas_view.zoom_level = 12.0; canvas_view.queue_redraw())
+
+	var studio := PanelContainer.new()
+	studio.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
+	root.add_child(studio)
+	var studio_column := VBoxContainer.new()
+	studio_column.add_theme_constant_override("separation", 5)
+	studio.add_child(studio_column)
+	var studio_header := HBoxContainer.new()
+	studio_column.add_child(studio_header)
+	studio_header.add_child(_styled_label("COLOR STUDIO", 12, Color("#eef2ff")))
+	var hex_label := _styled_label(current_color.to_html(true).to_upper(), 10, Color("#8ce7ff"))
+	hex_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hex_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	studio_header.add_child(hex_label)
 	color_picker = ColorPickerButton.new()
 	color_picker.color = current_color
-	color_picker.custom_minimum_size = Vector2(104, 42)
-	color_picker.color_changed.connect(func(c): current_color = c; _update_canvas())
-	side.add_child(color_picker)
-
-	var chips := HBoxContainer.new()
-	side.add_child(chips)
-	var foreground := Button.new()
-	foreground.text = "FG"
-	foreground.custom_minimum_size = Vector2(48, 32)
-	foreground.add_theme_color_override("font_color", Color.BLACK)
-	foreground.add_theme_color_override("font_hover_color", Color.BLACK)
-	foreground.add_theme_stylebox_override("normal", _color_style(current_color))
-	chips.add_child(foreground)
-	var background := Button.new()
-	background.text = "BG"
-	background.custom_minimum_size = Vector2(48, 32)
-	background.add_theme_color_override("font_color", Color.WHITE)
-	background.add_theme_stylebox_override("normal", _color_style(Color("#172338")))
-	background.pressed.connect(func(): current_color = Color("#172338"); color_picker.color = current_color; _update_canvas())
-	chips.add_child(background)
-
-	side.add_child(_label("QUICK PALETTE"))
-	for hex in ["#55d6ff", "#ffffff", "#18233f", "#ff5470", "#ffcc4d", "#7bdf9e", "#a78bfa", "#000000", "#ff8a3d", "#4d6bff", "#a4b3c7", "#583c7a"]:
+	color_picker.custom_minimum_size = Vector2(0, 38)
+	color_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	color_picker.color_changed.connect(func(c):
+		current_color = c
+		hex_label.text = c.to_html(true).to_upper()
+		_update_canvas()
+	)
+	studio_column.add_child(color_picker)
+	var palette_scroll := ScrollContainer.new()
+	palette_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	palette_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	palette_scroll.custom_minimum_size.y = 34
+	studio_column.add_child(palette_scroll)
+	var palette := HBoxContainer.new()
+	palette.add_theme_constant_override("separation", 5)
+	palette_scroll.add_child(palette)
+	for hex in ["#F4F5FF", "#FF4D63", "#2779F5", "#FFD15C", "#39B98A", "#8748F5", "#C54DC8", "#9BAED0", "#25314D", "#0B1020"]:
 		var swatch := Button.new()
-		swatch.text = " "
-		swatch.custom_minimum_size = Vector2(30, 27)
-		swatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		swatch.custom_minimum_size = Vector2(30, 30)
+		swatch.tooltip_text = hex
 		swatch.add_theme_stylebox_override("normal", _color_style(Color(hex)))
-		swatch.pressed.connect(func(): current_color = Color(hex); color_picker.color = current_color; _update_canvas())
-		side.add_child(swatch)
+		swatch.add_theme_stylebox_override("hover", _color_style(Color(hex).lightened(0.12)))
+		swatch.pressed.connect(func():
+			current_color = Color(hex)
+			color_picker.color = current_color
+			hex_label.text = hex
+			_update_canvas()
+		)
+		palette.add_child(swatch)
 
-	side.add_child(_label("CANVAS"))
-	var sizes := OptionButton.new()
+	var utility_row := HBoxContainer.new()
+	utility_row.add_theme_constant_override("separation", 5)
+	root.add_child(utility_row)
+	var size_picker := OptionButton.new()
+	size_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_picker.custom_minimum_size.y = 36
 	for label in ["16 × 16", "32 × 32", "64 × 64", "128 × 128"]:
-		sizes.add_item(label)
-	sizes.select(1)
-	sizes.item_selected.connect(_resize_canvas)
-	side.add_child(sizes)
-	_add_button(side, "CLEAR", _clear_frame)
-	_add_button(side, "+ FRAME", _add_frame)
-	_add_button(side, "‹ FRAME", func(): _change_frame(-1))
-	_add_button(side, "FRAME ›", func(): _change_frame(1))
+		size_picker.add_item(label)
+	size_picker.select(1 if canvas_size == Vector2i(32, 32) else 2 if canvas_size == Vector2i(64, 64) else 0)
+	size_picker.item_selected.connect(_resize_canvas)
+	utility_row.add_child(size_picker)
+	_add_button(utility_row, "CLEAR", _clear_frame)
+	_add_button(utility_row, "+ FRAME", _add_frame)
+	_add_button(utility_row, "ASSETS", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
 
 	var preview_panel := PanelContainer.new()
-	preview_panel.custom_minimum_size.y = 116
+	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
 	root.add_child(preview_panel)
-	var preview_column := VBoxContainer.new()
-	preview_panel.add_child(preview_column)
-	var preview_header := Label.new()
-	preview_header.text = "LIVE SHIP PREVIEW  •  CURRENT ARTWORK"
-	preview_header.add_theme_font_size_override("font_size", 11)
-	preview_column.add_child(preview_header)
+	var preview_row := HBoxContainer.new()
+	preview_row.add_theme_constant_override("separation", 9)
+	preview_panel.add_child(preview_row)
+	var preview_info := VBoxContainer.new()
+	preview_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_info.add_child(_styled_label("LIVE SHIP PREVIEW", 10, Color("#aab9d8")))
+	preview_info.add_child(_styled_label("Current artwork • transparent PNG", 9, Color("#7889aa")))
+	preview_row.add_child(preview_info)
 	ship_preview = TextureRect.new()
-	ship_preview.custom_minimum_size = Vector2(100, 78)
-	ship_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ship_preview.custom_minimum_size = Vector2(66, 58)
 	ship_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ship_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ship_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	preview_column.add_child(ship_preview)
+	preview_row.add_child(ship_preview)
+	var save_button := _make_button("SAVE TO LIBRARY", Vector2(142, 44))
+	save_button.pressed.connect(_save_project)
+	preview_row.add_child(save_button)
 
-	var footer := HBoxContainer.new()
-	root.add_child(footer)
-	_add_button(footer, "ASSETS", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
-	_add_button(footer, "IMPORT", _import_png)
-	_add_button(footer, "EXPORT", _export_png)
-	_add_button(footer, "SAVE", _save_project)
-	_add_button(footer, "OPEN", _open_project)
-	status_label = Label.new()
-	status_label.text = "FRAME 1 / 1  •  32 × 32"
+	status_label = _styled_label("FRAME 1 / 1  •  READY", 9, Color("#91a5c9"))
 	root.add_child(status_label)
 
 	radial_selector = RadialToolSelector.new()
@@ -490,6 +517,35 @@ func _build_ui() -> void:
 	radial_selector.visible = false
 	radial_selector.tool_selected.connect(_set_tool)
 	add_child(radial_selector)
+
+func _panel_style(fill: Color, outline: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = outline
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	return style
+
+func _styled_label(value: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func _make_button(caption: String, minimum: Vector2) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = minimum
+	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_color_override("font_color", Color("#e6edff"))
+	button.add_theme_stylebox_override("normal", _panel_style(Color("#222d49"), Color("#465982")))
+	button.add_theme_stylebox_override("hover", _panel_style(Color("#303e68"), Color("#8a63ff")))
+	return button
 
 func _color_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
