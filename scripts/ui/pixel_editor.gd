@@ -289,6 +289,10 @@ func _set_tool(value: String) -> void:
 	_set_status("Tool: " + value)
 
 func _update_canvas() -> void:
+	if timeline_component != null:
+		timeline_component.set_frame_count(frame_index, frames.size())
+	if palette_component != null:
+		palette_component.set_current_color(current_color)
 	if canvas_view == null or layers.is_empty(): return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool if not layers[active_layer].locked else "Locked"
@@ -489,14 +493,13 @@ func _open_project() -> void:
 	get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn")
 
 func _refresh_layer_list() -> void:
-	if layer_list == null: return
-	layer_list.clear()
-	for i in layers.size():
-		var layer: Dictionary = layers[i]
+	if layer_component == null: return
+	var names: Array[String] = []
+	for layer in layers:
 		var icon := "◉" if layer.visible else "○"
 		var lock_text := "  🔒" if layer.locked else ""
-		layer_list.add_item("%s  %s%s" % [icon, layer.name, lock_text])
-		if i == active_layer: layer_list.select(i)
+		names.append("%s  %s%s" % [icon, layer.name, lock_text])
+	layer_component.set_layers(names, active_layer)
 
 func _select_layer(index: int) -> void:
 	if index < 0 or index >= layers.size(): return
