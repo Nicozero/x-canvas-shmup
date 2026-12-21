@@ -2,6 +2,10 @@ extends Control
 
 var canvas_size := Vector2i(32, 32)
 var frames: Array[PackedColorArray] = []
+var layers: Array[Dictionary] = []
+var active_layer := 0
+var layer_list: ItemList
+var document_name := "Untitled Ship"
 var frame_index := 0
 var undo_stack: Array[PackedColorArray] = []
 var redo_stack: Array[PackedColorArray] = []
@@ -349,7 +353,10 @@ func _ready() -> void:
 	else:
 		frames.append(_blank_pixels(canvas_size))
 	_build_ui()
+	layers = [{"name": "Base", "visible": true, "locked": false, "frames": frames}]
+	frames = layers[0].frames
 	_update_canvas()
+	_refresh_layer_list()
 
 func _blank_pixels(dim: Vector2i) -> PackedColorArray:
 	var data := PackedColorArray()
@@ -486,8 +493,37 @@ func _build_ui() -> void:
 	utility_row.add_child(size_picker)
 	_add_button(utility_row, "CLEAR", _clear_frame)
 	_add_button(utility_row, "+ FRAME", _add_frame)
-	_add_button(utility_row, "ASSETS", func(): get_tree().change_scene_to_file("res://scenes/atlas_library.tscn"))
+	_add_button(utility_row, "LAYERS", _toggle_layer_panel)
+	_add_button(utility_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
 
+	var layer_panel := PanelContainer.new()
+	layer_panel.name = "LayerDock"
+	layer_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
+	root.add_child(layer_panel)
+	var layer_column := VBoxContainer.new()
+	layer_column.add_theme_constant_override("separation", 4)
+	layer_panel.add_child(layer_column)
+	var layer_header := HBoxContainer.new()
+	layer_column.add_child(layer_header)
+	layer_header.add_child(_styled_label("LAYER STACK", 10, Color("#aab9d8")))
+	var layer_spacer := Control.new()
+	layer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_header.add_child(layer_spacer)
+	_add_button(layer_header, "+", _add_layer)
+	_add_button(layer_header, "DUP", _duplicate_layer)
+	_add_button(layer_header, "DEL", _delete_layer)
+	layer_list = ItemList.new()
+	layer_list.custom_minimum_size.y = 66
+	layer_list.max_columns = 1
+	layer_list.select_mode = ItemList.SELECT_SINGLE
+	layer_list.item_selected.connect(_select_layer)
+	layer_column.add_child(layer_list)
+	var layer_actions := HBoxContainer.new()
+	layer_column.add_child(layer_actions)
+	_add_button(layer_actions, "↑", func(): _move_layer(-1))
+	_add_button(layer_actions, "↓", func(): _move_layer(1))
+	_add_button(layer_actions, "SHOW/HIDE", _toggle_layer_visibility)
+	_add_button(layer_actions, "RENAME", _rename_layer)
 	var preview_panel := PanelContainer.new()
 	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
 	root.add_child(preview_panel)
@@ -505,7 +541,7 @@ func _build_ui() -> void:
 	ship_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ship_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview_row.add_child(ship_preview)
-	var save_button := _make_button("SAVE PROJECT", Vector2(126, 44))
+	var save_button := _make_button("SAVE BLUEPRINT", Vector2(126, 44))
 	save_button.pressed.connect(_save_project)
 	preview_row.add_child(save_button)
 
@@ -585,13 +621,15 @@ func _update_canvas() -> void:
 	if canvas_view == null: return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool
-	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
+	var composite := _composite_frame(frame_index)
+	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != composite.size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
 		canvas_view.sync_pixels(frames[frame_index])
 	_refresh_ship_preview()
 
 func _on_pixels_changed() -> void:
 	frames[frame_index] = canvas_view.pixels
+	layers[active_layer].frames = frames
 	_refresh_ship_preview()
 	if tool == "Eyedropper":
 		current_color = canvas_view.paint_color
@@ -605,6 +643,8 @@ func _refresh_ship_preview() -> void:
 	ship_preview.texture = texture
 
 func _push_undo() -> void:
+	if layers[active_layer].locked:
+		return
 	undo_stack.append(frames[frame_index].duplicate())
 	if undo_stack.size() > 40: undo_stack.pop_front()
 	redo_stack.clear()
@@ -622,6 +662,7 @@ func _redo() -> void:
 	_update_canvas()
 
 func _clear_frame() -> void:
+	if layers[active_layer].locked: return
 	_push_undo()
 	frames[frame_index] = _blank_pixels(canvas_size)
 	_update_canvas()
@@ -641,13 +682,17 @@ func _resize_canvas(index: int) -> void:
 	_update_canvas()
 
 func _add_frame() -> void:
-	frames.insert(frame_index + 1, frames[frame_index].duplicate())
+	for layer in layers:
+		layer.frames.insert(frame_index + 1, layer.frames[frame_index].duplicate())
+	frames = layers[active_layer].frames
 	frame_index += 1
 	_update_canvas()
 	_set_status("Frame %d / %d" % [frame_index + 1, frames.size()])
 
 func _change_frame(delta: int) -> void:
 	frame_index = clampi(frame_index + delta, 0, frames.size() - 1)
+	for layer in layers:
+		layer.frames = layer.frames
 	_update_canvas()
 	_set_status("Frame %d / %d" % [frame_index + 1, frames.size()])
 
@@ -690,29 +735,147 @@ func _import_png() -> void:
 	dialog.popup_centered(Vector2i(600, 500))
 
 func _save_project() -> void:
-	var payload := {"width": canvas_size.x, "height": canvas_size.y, "frames": []}
-	for frame in frames:
-		var colors: Array[String] = []
-		for c in frame: colors.append(c.to_html(true))
-		payload.frames.append(colors)
-	var file := FileAccess.open("user://pixel_project.json", FileAccess.WRITE)
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Save Blueprint"
+	dialog.dialog_text = "Blueprint name:"
+	var name_input := LineEdit.new()
+	name_input.text = document_name
+	name_input.placeholder_text = "Blueprint name"
+	dialog.add_child(name_input)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		var clean := name_input.text.strip_edges()
+		if clean.is_empty(): clean = "Untitled Ship"
+		document_name = clean
+		_save_blueprint(clean)
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(360, 150))
+
+func _save_blueprint(name: String) -> void:
+	var dir := "user://blueprints"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var safe_name := name.to_lower().replace(" ", "_").validate_filename()
+	var base := dir + "/" + safe_name
+	var payload := {"schema_version": 2, "name": name, "width": canvas_size.x, "height": canvas_size.y, "frame_index": frame_index, "active_layer": active_layer, "layers": []}
+	for layer in layers:
+		var layer_data := {"name": layer.name, "visible": layer.visible, "locked": layer.locked, "frames": []}
+		for frame in layer.frames:
+			var colors: Array[String] = []
+			for c in frame: colors.append(c.to_html(true))
+			layer_data.frames.append(colors)
+		payload.layers.append(layer_data)
+	var file := FileAccess.open(base + ".json", FileAccess.WRITE)
+	if file == null:
+		_set_status("Could not save blueprint")
+		return
 	file.store_string(JSON.stringify(payload))
-	_set_status("Saved user://pixel_project.json")
+	var composite := _composite_frame(frame_index)
+	_frame_to_image(composite).save_png(base + ".png")
+	var index_path := dir + "/index.json"
+	var entries: Array = []
+	if FileAccess.file_exists(index_path):
+		var index_file := FileAccess.open(index_path, FileAccess.READ)
+		if index_file:
+			var parsed = JSON.parse_string(index_file.get_as_text())
+			if typeof(parsed) == TYPE_ARRAY: entries = parsed
+	var found := false
+	for i in entries.size():
+		if entries[i].get("file", "") == safe_name + ".json":
+			entries[i] = {"name": name, "file": safe_name + ".json", "preview": safe_name + ".png"}
+			found = true
+	if not found: entries.append({"name": name, "file": safe_name + ".json", "preview": safe_name + ".png"})
+	var index_file := FileAccess.open(index_path, FileAccess.WRITE)
+	if index_file: index_file.store_string(JSON.stringify(entries, "\\t"))
+	_set_status("Blueprint saved: " + name)
+
+func _composite_frame(index: int) -> PackedColorArray:
+	var result := _blank_pixels(canvas_size)
+	for layer in layers:
+		if not layer.visible or index >= layer.frames.size(): continue
+		var pixels: PackedColorArray = layer.frames[index]
+		for i in mini(result.size(), pixels.size()):
+			if pixels[i].a > 0.0: result[i] = pixels[i]
+	return result
 
 func _open_project() -> void:
-	var file := FileAccess.open("user://pixel_project.json", FileAccess.READ)
-	if file == null:
-		_set_status("No saved project found")
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	if typeof(parsed) != TYPE_DICTIONARY: return
-	canvas_size = Vector2i(int(parsed.width), int(parsed.height))
-	frames.clear()
-	for colors in parsed.frames:
-		var data := PackedColorArray()
-		for hex in colors: data.append(Color.html(hex))
-		frames.append(data)
-	if frames.is_empty(): frames.append(_blank_pixels(canvas_size))
-	frame_index = 0
+	get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn")
+
+func _refresh_layer_list() -> void:
+	if layer_list == null: return
+	layer_list.clear()
+	for i in layers.size():
+		var layer: Dictionary = layers[i]
+		var icon := "◉" if layer.visible else "○"
+		var lock_text := "  🔒" if layer.locked else ""
+		layer_list.add_item("%s  %s%s" % [icon, layer.name, lock_text])
+		if i == active_layer: layer_list.select(i)
+
+func _select_layer(index: int) -> void:
+	if index < 0 or index >= layers.size(): return
+	layers[active_layer].frames = frames
+	active_layer = index
+	frames = layers[active_layer].frames
 	_update_canvas()
-	_set_status("Project opened")
+	_refresh_layer_list()
+	_set_status("Active layer: " + str(layers[active_layer].name))
+
+func _add_layer() -> void:
+	var new_frames: Array[PackedColorArray] = []
+	for i in frames.size(): new_frames.append(_blank_pixels(canvas_size))
+	layers.append({"name": "Layer %d" % (layers.size() + 1), "visible": true, "locked": false, "frames": new_frames})
+	_select_layer(layers.size() - 1)
+
+func _duplicate_layer() -> void:
+	var source: Dictionary = layers[active_layer]
+	var copied: Array[PackedColorArray] = []
+	for frame in source.frames: copied.append(frame.duplicate())
+	layers.insert(active_layer + 1, {"name": str(source.name) + " Copy", "visible": true, "locked": false, "frames": copied})
+	_select_layer(active_layer + 1)
+
+func _delete_layer() -> void:
+	if layers.size() <= 1:
+		_set_status("At least one layer is required")
+		return
+	layers.remove_at(active_layer)
+	active_layer = clampi(active_layer - 1, 0, layers.size() - 1)
+	frames = layers[active_layer].frames
+	_update_canvas()
+	_refresh_layer_list()
+
+func _toggle_layer_visibility() -> void:
+	layers[active_layer].visible = not layers[active_layer].visible
+	_update_canvas()
+	_refresh_layer_list()
+
+func _rename_layer() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Rename layer"
+	var field := LineEdit.new()
+	field.text = str(layers[active_layer].name)
+	dialog.add_child(field)
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		if not field.text.strip_edges().is_empty():
+			layers[active_layer].name = field.text.strip_edges()
+			_refresh_layer_list()
+		dialog.queue_free()
+	)
+	dialog.canceled.connect(func(): dialog.queue_free())
+	dialog.popup_centered(Vector2i(340, 140))
+
+func _move_layer(direction: int) -> void:
+	var target := active_layer + direction
+	if target < 0 or target >= layers.size(): return
+	var item: Dictionary = layers[active_layer]
+	layers.remove_at(active_layer)
+	layers.insert(target, item)
+	active_layer = target
+	_update_canvas()
+	_refresh_layer_list()
+
+func _toggle_layer_panel() -> void:
+	var panel := get_node_or_null("LayerDock")
+	if panel: panel.visible = not panel.visible
+
