@@ -153,7 +153,7 @@ Additional extracted UI components:
 | Palette | `editor_palette.gd` | Color selection and canvas resize requests |
 | Layer panel | `editor_layer_panel.gd` | Layer selection, add/delete, reorder, lock, visibility |
 | Timeline | `editor_timeline.gd` | Frame navigation, add frame, clear frame; frame counter |
-| Document operations | `editor_document.gd` | Blank buffers, image conversion, layer compositing, resizing, deep layer copies |
+| Document model | `editor_document.gd` | Authoritative canvas/layer/frame state, active selection, compositing, resizing, deep snapshots |
 | History | `editor_history.gd` | Bounded frame snapshots, undo/redo stacks, capability checks |
 
 The editor root now acts as the composition root: it instantiates these panels,
@@ -170,7 +170,14 @@ state. Their controls and styling are kept in their own scripts.
   name. Each stack is capped at 40 states and an estimated 24 MiB of pixel data.
 - Drawing actions snapshot once at stroke start. Frame creation, layer
   operations, canvas resizing, and PNG import also record document states.
-- The live document arrays remain coordinated by `pixel_editor.gd` for this
-  incremental refactor. Moving ownership of all document state into the model
-  is a separate step, after the extracted operations have been validated in
-  Godot 4.7.
+- `EditorDocument` now owns the live canvas dimensions, layer array, active
+  layer, active frame, frame buffers, and document name. It exposes validation,
+  layer selection, state capture/restore, compositing, and resize operations.
+- `pixel_editor.gd` is now the UI composition root and uses thin compatibility
+  accessors to read/write model state while existing UI callbacks are migrated
+  incrementally. Save/load serialization remains in the coordinator for now.
+
+
+The next validation step is to open the project in Godot 4.7 and check parser
+output, then exercise project load/save, layer switching, frame edits, canvas
+resize, PNG import/export, and full-document undo/redo before further refactors.
