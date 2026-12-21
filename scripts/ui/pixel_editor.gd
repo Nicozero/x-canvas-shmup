@@ -675,10 +675,9 @@ func _update_canvas() -> void:
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool if not layers[active_layer].locked else "Locked"
 	canvas_view.mouse_filter = Control.MOUSE_FILTER_STOP if not layers[active_layer].locked and layers[active_layer].visible else Control.MOUSE_FILTER_IGNORE
-	var composite := _composite_frame(frame_index)
 	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
-			canvas_view.sync_pixels(frames[frame_index])
+		canvas_view.sync_pixels(frames[frame_index])
 	canvas_view.set_layer_context(_composite_range(0, active_layer), _composite_range(active_layer + 1, layers.size()))
 	_refresh_ship_preview()
 
@@ -750,8 +749,6 @@ func _add_frame() -> void:
 
 func _change_frame(delta: int) -> void:
 	frame_index = clampi(frame_index + delta, 0, frames.size() - 1)
-	for layer in layers:
-		layer.frames = layer.frames
 	_update_canvas()
 	_set_status("Frame %d / %d" % [frame_index + 1, frames.size()])
 
@@ -801,6 +798,8 @@ func _save_project() -> void:
 	name_input.text = document_name
 	name_input.placeholder_text = "Blueprint name"
 	dialog.add_child(name_input)
+	name_input.position = Vector2(16, 38)
+	name_input.size = Vector2(320, 36)
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		var clean := name_input.text.strip_edges()
