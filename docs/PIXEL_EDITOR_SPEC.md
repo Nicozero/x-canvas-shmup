@@ -165,10 +165,11 @@ state. Their controls and styling are kept in their own scripts.
 
 - The editor coordinator now delegates pixel-buffer creation, image conversion,
   layer compositing, and canvas resizing to `EditorDocument`.
-- `EditorHistory` owns the bounded undo/redo stacks and exposes snapshot,
-  undo, redo, and availability methods. The current policy records one active
-  frame snapshot at the start of a drawing/destructive action, with a 40-entry
-  undo cap.
+- `EditorHistory` owns bounded full-document undo/redo snapshots, including
+  canvas dimensions, every layer and frame, active layer/frame, and document
+  name. The history cap is 40 document states.
+- Drawing actions snapshot once at stroke start. Frame creation, layer
+  operations, canvas resizing, and PNG import also record document states.
 - The live document arrays remain coordinated by `pixel_editor.gd` for this
   incremental refactor. Moving ownership of all document state into the model
   is a separate step, after the extracted operations have been validated in
