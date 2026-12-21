@@ -5,6 +5,7 @@ var frames: Array[PackedColorArray] = []
 var layers: Array[Dictionary] = []
 var active_layer := 0
 var layer_list: ItemList
+var layer_dock: PanelContainer
 var document_name := "Untitled Ship"
 var frame_index := 0
 var undo_stack: Array[PackedColorArray] = []
@@ -531,13 +532,13 @@ func _build_ui() -> void:
 	_add_button(utility_row, "LAYERS", _toggle_layer_panel)
 	_add_button(utility_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
 
-	var layer_panel := PanelContainer.new()
-	layer_panel.name = "LayerDock"
-	layer_panel.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
-	root.add_child(layer_panel)
+	layer_dock = PanelContainer.new()
+	layer_dock.name = "LayerDock"
+	layer_dock.add_theme_stylebox_override("panel", _panel_style(Color("#151e33"), Color("#39466b")))
+	root.add_child(layer_dock)
 	var layer_column := VBoxContainer.new()
 	layer_column.add_theme_constant_override("separation", 4)
-	layer_panel.add_child(layer_column)
+	layer_dock.add_child(layer_column)
 	var layer_header := HBoxContainer.new()
 	layer_column.add_child(layer_header)
 	layer_header.add_child(_styled_label("LAYER STACK", 10, Color("#aab9d8")))
@@ -653,10 +654,10 @@ func _set_tool(value: String) -> void:
 	_set_status("Tool: " + value)
 
 func _update_canvas() -> void:
-	if canvas_view == null: return
+	if canvas_view == null or layers.is_empty(): return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool if not layers[active_layer].locked else "Locked"
-	canvas_view.mouse_filter = Control.MOUSE_FILTER_STOP if not layers[active_layer].locked else Control.MOUSE_FILTER_IGNORE
+	canvas_view.mouse_filter = Control.MOUSE_FILTER_STOP if not layers[active_layer].locked and layers[active_layer].visible else Control.MOUSE_FILTER_IGNORE
 	var composite := _composite_frame(frame_index)
 	if canvas_view.dimensions != canvas_size or canvas_view.pixels.size() != frames[frame_index].size() or canvas_view.pixels != frames[frame_index]:
 		canvas_view.dimensions = canvas_size
@@ -707,14 +708,17 @@ func _resize_canvas(index: int) -> void:
 	_push_undo()
 	var values := [16, 32, 64, 128]
 	var new_size := Vector2i(values[index], values[index])
-	var old := frames[frame_index]
 	var old_size := canvas_size
 	canvas_size = new_size
-	var resized := _blank_pixels(canvas_size)
-	for y in mini(old_size.y, canvas_size.y):
-		for x in mini(old_size.x, canvas_size.x):
-			resized[y * canvas_size.x + x] = old[y * old_size.x + x]
-	frames[frame_index] = resized
+	for layer in layers:
+		for frame_id in layer.frames.size():
+			var old_pixels: PackedColorArray = layer.frames[frame_id]
+			var resized := _blank_pixels(canvas_size)
+			for y in mini(old_size.y, canvas_size.y):
+				for x in mini(old_size.x, canvas_size.x):
+					resized[y * canvas_size.x + x] = old_pixels[y * old_size.x + x]
+			layer.frames[frame_id] = resized
+	frames = layers[active_layer].frames
 	_update_canvas()
 
 func _add_frame() -> void:
@@ -912,6 +916,5 @@ func _move_layer(direction: int) -> void:
 	_refresh_layer_list()
 
 func _toggle_layer_panel() -> void:
-	var panel := get_node_or_null("LayerDock")
-	if panel: panel.visible = not panel.visible
+	if layer_dock: layer_dock.visible = not layer_dock.visible
 
