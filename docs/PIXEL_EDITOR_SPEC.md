@@ -143,3 +143,17 @@ Component boundaries:
 This separation is intentional: future changes to buttons, tool menus, panel
 layout, and preview presentation should be localized to the corresponding
 component rather than requiring edits throughout one large script.
+
+
+Additional extracted UI components:
+
+| Component | Script | Signals / interface |
+|---|---|---|
+| Toolbar | `editor_toolbar.gd` | Radial menu, undo, redo, import, export; active-tool label |
+| Palette | `editor_palette.gd` | Color selection and canvas resize requests |
+| Layer panel | `editor_layer_panel.gd` | Layer selection, add/delete, reorder, lock, visibility |
+| Timeline | `editor_timeline.gd` | Frame navigation, add frame, clear frame; frame counter |
+
+The editor root now acts as the composition root: it instantiates these panels,
+connects their signals to document operations, and supplies current frame/layer
+state. Their controls and styling are kept in their own scripts.
