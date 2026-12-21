@@ -32,8 +32,7 @@ jobs:
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${ARCHIVE}" \
             --output godot.zip
           unzip -q godot.zip
-          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          echo "${GITHUB_WORKSPACE}/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "${GITHUB_PATH}"
+          sudo install -m 0755 "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
 
       - name: Import project and parse scripts
         run: godot --headless --editor --path . --quit
