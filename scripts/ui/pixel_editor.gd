@@ -372,7 +372,7 @@ func _clear_frame() -> void:
 	_update_canvas()
 
 func _resize_canvas(index: int) -> void:
-	_push_undo()
+	_push_document_undo()
 	var values := [16, 32, 64, 128]
 	var new_size := Vector2i(values[index], values[index])
 	var old_size := canvas_size
@@ -416,7 +416,7 @@ func _import_png() -> void:
 		var image := Image.load_from_file(path)
 		if image == null: _set_status("Could not load image"); return
 		image.convert(Image.FORMAT_RGBA8)
-		_push_undo()
+		_push_document_undo()
 		canvas_size = Vector2i(image.get_width(), image.get_height())
 		var data := PackedColorArray()
 		data.resize(canvas_size.x * canvas_size.y)
