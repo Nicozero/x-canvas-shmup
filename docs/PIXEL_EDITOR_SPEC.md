@@ -153,7 +153,23 @@ Additional extracted UI components:
 | Palette | `editor_palette.gd` | Color selection and canvas resize requests |
 | Layer panel | `editor_layer_panel.gd` | Layer selection, add/delete, reorder, lock, visibility |
 | Timeline | `editor_timeline.gd` | Frame navigation, add frame, clear frame; frame counter |
+| Document operations | `editor_document.gd` | Blank buffers, image conversion, layer compositing, resizing, deep layer copies |
+| History | `editor_history.gd` | Bounded frame snapshots, undo/redo stacks, capability checks |
 
 The editor root now acts as the composition root: it instantiates these panels,
 connects their signals to document operations, and supplies current frame/layer
 state. Their controls and styling are kept in their own scripts.
+
+
+### Document and history extraction
+
+- The editor coordinator now delegates pixel-buffer creation, image conversion,
+  layer compositing, and canvas resizing to `EditorDocument`.
+- `EditorHistory` owns the bounded undo/redo stacks and exposes snapshot,
+  undo, redo, and availability methods. The current policy records one active
+  frame snapshot at the start of a drawing/destructive action, with a 40-entry
+  undo cap.
+- The live document arrays remain coordinated by `pixel_editor.gd` for this
+  incremental refactor. Moving ownership of all document state into the model
+  is a separate step, after the extracted operations have been validated in
+  Godot 4.7.
