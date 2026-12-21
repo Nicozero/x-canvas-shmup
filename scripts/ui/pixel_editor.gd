@@ -120,8 +120,8 @@ func _build_ui() -> void:
 	_add_button(header_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
 	_add_button(header_row, "SAVE", _save_project)
 
-	toolbar_component = EditorToolbar.new()
-	var toolbar = toolbar_component
+	var toolbar = EditorToolbar.new()
+	toolbar_component = toolbar
 	toolbar.radial_requested.connect(_toggle_radial_menu)
 	toolbar.undo_requested.connect(_undo)
 	toolbar.redo_requested.connect(_redo)
@@ -166,15 +166,16 @@ func _build_ui() -> void:
 	lower.add_theme_constant_override("separation", 5)
 	root.add_child(lower)
 
-	palette_component = EditorPalette.new()
-	palette_component.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	palette_component.size_flags_stretch_ratio = 1.0
-	palette_component.color_selected.connect(func(c: Color):
+	var palette = EditorPalette.new()
+	palette_component = palette
+	palette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	palette.size_flags_stretch_ratio = 1.0
+	palette.color_selected.connect(func(c: Color):
 		current_color = c
 		_update_canvas()
 	)
-	palette_component.resize_requested.connect(_resize_canvas)
-	lower.add_child(palette_component)
+	palette.resize_requested.connect(_resize_canvas)
+	lower.add_child(palette)
 
 	var preview_layers := HBoxContainer.new()
 	preview_layers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -202,23 +203,25 @@ func _build_ui() -> void:
 	gameplay_preview.ship_image = _frame_to_image(_composite_frame(frame_index))
 	preview_col.add_child(gameplay_preview)
 
-	layer_component = EditorLayerPanel.new()
-	layer_component.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layer_component.size_flags_stretch_ratio = 1.2
-	layer_component.layer_selected.connect(_select_layer)
-	layer_component.add_requested.connect(_add_layer)
-	layer_component.delete_requested.connect(_delete_layer)
-	layer_component.move_requested.connect(_move_layer)
-	layer_component.lock_requested.connect(_toggle_layer_lock)
-	layer_component.visibility_requested.connect(_toggle_layer_visibility)
-	layer_dock = layer_component
-	preview_layers.add_child(layer_component)
+	var layer_panel = EditorLayerPanel.new()
+	layer_component = layer_panel
+	layer_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_panel.size_flags_stretch_ratio = 1.2
+	layer_panel.layer_selected.connect(_select_layer)
+	layer_panel.add_requested.connect(_add_layer)
+	layer_panel.delete_requested.connect(_delete_layer)
+	layer_panel.move_requested.connect(_move_layer)
+	layer_panel.lock_requested.connect(_toggle_layer_lock)
+	layer_panel.visibility_requested.connect(_toggle_layer_visibility)
+	layer_dock = layer_panel
+	preview_layers.add_child(layer_panel)
 
-	timeline_component = EditorTimeline.new()
-	timeline_component.frame_changed.connect(_change_frame)
-	timeline_component.frame_added.connect(_add_frame)
-	timeline_component.frame_cleared.connect(_clear_frame)
-	root.add_child(timeline_component)
+	var timeline = EditorTimeline.new()
+	timeline_component = timeline
+	timeline.frame_changed.connect(_change_frame)
+	timeline.frame_added.connect(_add_frame)
+	timeline.frame_cleared.connect(_clear_frame)
+	root.add_child(timeline)
 
 	status_label = _styled_label("READY  •  %s" % document_name, 9, Color("#91a5c9"))
 	root.add_child(status_label)
