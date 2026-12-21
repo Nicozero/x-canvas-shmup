@@ -111,3 +111,35 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 4. Validate touch behavior, undo/redo, palette interaction, and ship preview on Android.
 5. Add animation only after drawing and history are stable.
 6. Add layers and image operations only after memory use is measured.
+
+
+## Modular editor architecture
+
+The editor UI is being split into small, replaceable components. The main
+`pixel_editor.gd` script is the composition root: it owns the document workflow
+and connects component signals, but should not contain the implementation of
+individual visual controls.
+
+Current extracted components:
+
+| Component | Script | Responsibility |
+|---|---|---|
+| Pixel canvas | `scripts/ui/editor_components/pixel_canvas.gd` | Pixel drawing input, zoom/pan, shape tools, fill/replace, layer overlays |
+| Radial tool selector | `scripts/ui/editor_components/radial_tool_selector.gd` | Tool selection UI and touch/mouse gesture handling |
+| Gameplay preview | `scripts/ui/editor_components/gameplay_preview.gd` | Gameplay-aspect preview and ship texture display |
+
+Component boundaries:
+
+- Components expose signals for user actions and public methods for data updates.
+- Components must not reach into the editor root or access its document arrays.
+- The editor root connects signals and supplies values such as active tool, paint
+  color, layer context, and preview image.
+- Layout and styling should be moved into dedicated toolbar, palette, layer-panel,
+  and timeline components in subsequent refactors.
+- Document data and undo/redo should ultimately live in a separate editor-document
+  model so UI components can be rearranged or replaced without changing editing
+  behavior.
+
+This separation is intentional: future changes to buttons, tool menus, panel
+layout, and preview presentation should be localized to the corresponding
+component rather than requiring edits throughout one large script.
