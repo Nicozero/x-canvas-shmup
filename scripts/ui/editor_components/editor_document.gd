@@ -35,8 +35,10 @@ func ensure_valid() -> void:
 	if layers.is_empty():
 		reset(canvas_size, document_name)
 	active_layer = clampi(active_layer, 0, layers.size() - 1)
-	if layers[active_layer].get("frames", []).is_empty():
-		layers[active_layer].frames = [blank_pixels(canvas_size)]
+	var active_frames: Array = layers[active_layer].get("frames", [])
+	if active_frames.is_empty():
+		active_frames = [blank_pixels(canvas_size)]
+		layers[active_layer].frames = active_frames
 	frames = layers[active_layer].frames
 	frame_index = clampi(frame_index, 0, frames.size() - 1)
 
