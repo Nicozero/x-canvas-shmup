@@ -52,7 +52,8 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 
 ### Phase 3 — layers and reusable art
 
-- Add, duplicate, rename, reorder, hide, and lock layers.
+- [x] Add, duplicate, rename, reorder, hide, and lock layers.
+- [x] Render visible layers around the active editable layer and include visible layers in the ship preview/export.
 - Layer opacity and a small initial set of blend modes.
 - Selection, move, flip, and rotate operations.
 - Reusable stamps/brush shapes stored locally.
@@ -73,6 +74,13 @@ Primary target: Android touch screens. Desktop mouse support remains available.
 - Export sprite sheets and metadata for animation.
 - Send ship art to Hangar/Blueprint workflows and projectile art to the Bullet Workshop.
 - Keep art data separate from gameplay configuration and weapon behavior.
+
+## Implemented local blueprint workflow
+
+- [x] Save named projects into `user://blueprints` as layered JSON plus a transparent PNG preview.
+- [x] Browse saved projects in the Blueprint Archive, preview them, reopen them in the editor, and delete entries.
+- [x] Keep the older single-layer project JSON format loadable for compatibility.
+- Storage remains local to the running Godot installation; it is not synced to GitHub or cloud storage.
 
 ## Mobile interaction rules
 
