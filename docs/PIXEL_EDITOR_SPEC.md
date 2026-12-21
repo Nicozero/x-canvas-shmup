@@ -167,7 +167,7 @@ state. Their controls and styling are kept in their own scripts.
   layer compositing, and canvas resizing to `EditorDocument`.
 - `EditorHistory` owns bounded full-document undo/redo snapshots, including
   canvas dimensions, every layer and frame, active layer/frame, and document
-  name. The history cap is 40 document states.
+  name. Each stack is capped at 40 states and an estimated 24 MiB of pixel data.
 - Drawing actions snapshot once at stroke start. Frame creation, layer
   operations, canvas resizing, and PNG import also record document states.
 - The live document arrays remain coordinated by `pixel_editor.gd` for this
