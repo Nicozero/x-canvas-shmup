@@ -322,20 +322,44 @@ func _refresh_ship_preview() -> void:
 	if gameplay_preview != null:
 		gameplay_preview.set_ship_image(image)
 
+func _capture_document_state() -> Dictionary:
+	if not layers.is_empty() and active_layer >= 0 and active_layer < layers.size():
+		layers[active_layer].frames = frames
+	return {
+		"canvas_size": canvas_size,
+		"layers": EditorDocument.duplicate_layers(layers),
+		"active_layer": active_layer,
+		"frame_index": frame_index,
+		"document_name": document_name
+	}
+
+func _restore_document_state(state: Dictionary) -> void:
+	canvas_size = state.get("canvas_size", Vector2i(32, 32))
+	var saved_layers: Array[Dictionary] = state.get("layers", [])
+	layers = EditorDocument.duplicate_layers(saved_layers)
+	if layers.is_empty():
+		layers.append({"name": "Base", "visible": true, "locked": false, "frames": [_blank_pixels(canvas_size)]})
+	active_layer = clampi(int(state.get("active_layer", 0)), 0, layers.size() - 1)
+	frames = layers[active_layer].frames
+	frame_index = clampi(int(state.get("frame_index", 0)), 0, frames.size() - 1)
+	document_name = str(state.get("document_name", "Untitled Ship"))
+	_update_canvas()
+	_refresh_layer_list()
+
 func _push_undo() -> void:
-	if layers[active_layer].locked:
+	if layers.is_empty() or layers[active_layer].locked:
 		return
-	history.push_snapshot(frames[frame_index])
+	history.push_snapshot(_capture_document_state())
 
 func _undo() -> void:
 	if not history.can_undo(): return
-	frames[frame_index] = history.undo(frames[frame_index])
-	_update_canvas()
+	var restored := history.undo(_capture_document_state())
+	_restore_document_state(restored)
 
 func _redo() -> void:
 	if not history.can_redo(): return
-	frames[frame_index] = history.redo(frames[frame_index])
-	_update_canvas()
+	var restored := history.redo(_capture_document_state())
+	_restore_document_state(restored)
 
 func _clear_frame() -> void:
 	if layers[active_layer].locked: return
