@@ -35,5 +35,8 @@ jobs:
           chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           echo "${GITHUB_WORKSPACE}/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "${GITHUB_PATH}"
 
+      - name: Import project and parse scripts
+        run: godot --headless --editor --path . --quit
+
       - name: Run editor document regression tests
         run: godot --headless --path . --script res://tests/editor_document_tests.gd
