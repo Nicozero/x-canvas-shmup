@@ -27,10 +27,10 @@ var radial_selector: Control
 var ship_preview: TextureRect
 var gameplay_preview: Control
 var tool_button: Button
-var palette_component: Control
-var timeline_component: Control
-var layer_component: Control
-var toolbar_component: Control
+var palette_component: EditorPalette
+var timeline_component: EditorTimeline
+var layer_component: EditorLayerPanel
+var toolbar_component: EditorToolbar
 var artboard_info: Label
 
 
