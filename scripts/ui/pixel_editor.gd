@@ -30,6 +30,8 @@ var tool_button: Button
 var palette_component: Control
 var timeline_component: Control
 var layer_component: Control
+var toolbar_component: Control
+var artboard_info: Label
 
 
 func _ready() -> void:
@@ -118,7 +120,8 @@ func _build_ui() -> void:
 	_add_button(header_row, "LIBRARY", func(): get_tree().change_scene_to_file("res://scenes/blueprint_library.tscn"))
 	_add_button(header_row, "SAVE", _save_project)
 
-	var toolbar = EditorToolbar.new()
+	toolbar_component = EditorToolbar.new()
+	var toolbar = toolbar_component
 	toolbar.radial_requested.connect(_toggle_radial_menu)
 	toolbar.undo_requested.connect(_undo)
 	toolbar.redo_requested.connect(_redo)
@@ -137,6 +140,7 @@ func _build_ui() -> void:
 	artboard.add_child(art_header)
 	art_header.add_child(_styled_label("ARTBOARD", 10, Color("#d5e1ff")))
 	var info := _styled_label("%d × %d PX   •   %s" % [canvas_size.x, canvas_size.y, tool.to_upper()], 9, Color("#80dfff"))
+	artboard_info = info
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	art_header.add_child(info)
@@ -281,8 +285,10 @@ func _add_button(parent: Control, caption: String, action: Callable) -> void:
 
 func _set_tool(value: String) -> void:
 	tool = value
-	if tool_button != null:
-		tool_button.text = "✥  " + value.to_upper() + "  ▾"
+	if toolbar_component != null:
+		toolbar_component.set_active_tool(value)
+	if artboard_info != null:
+		artboard_info.text = "%d × %d PX   •   %s" % [canvas_size.x, canvas_size.y, tool.to_upper()]
 	if radial_selector != null:
 		radial_selector.visible = false
 	_update_canvas()
