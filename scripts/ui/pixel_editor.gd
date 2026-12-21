@@ -580,13 +580,14 @@ func _build_ui() -> void:
 	size_picker.item_selected.connect(_resize_canvas)
 	color_col.add_child(size_picker)
 
-	var preview_layers := VBoxContainer.new()
+	var preview_layers := HBoxContainer.new()
 	preview_layers.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_layers.size_flags_stretch_ratio = 1.25
 	preview_layers.add_theme_constant_override("separation", 4)
 	lower.add_child(preview_layers)
 	var preview_panel := PanelContainer.new()
-	preview_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_panel.size_flags_stretch_ratio = 0.8
 	preview_panel.add_theme_stylebox_override("panel", _panel_style(Color("#0a1530"), Color("#5964bd")))
 	preview_layers.add_child(preview_panel)
 	var preview_col := VBoxContainer.new()
@@ -600,13 +601,14 @@ func _build_ui() -> void:
 	preview_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	preview_head.add_child(preview_note)
 	gameplay_preview = GameplayPreview.new()
-	gameplay_preview.custom_minimum_size = Vector2(110, 126)
+	gameplay_preview.custom_minimum_size = Vector2(92, 126)
 	gameplay_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gameplay_preview.ship_image = _frame_to_image(_composite_frame(frame_index))
 	preview_col.add_child(gameplay_preview)
 
 	layer_dock = PanelContainer.new()
-	layer_dock.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layer_dock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_dock.size_flags_stretch_ratio = 1.2
 	layer_dock.add_theme_stylebox_override("panel", _panel_style(Color("#141d38"), Color("#394b83")))
 	preview_layers.add_child(layer_dock)
 	var layer_col := VBoxContainer.new()
