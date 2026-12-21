@@ -1,0 +1,39 @@
+name: Godot Editor Document Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  editor-document-tests:
+    name: Editor document regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_VERSION="4.7"
+          ARCHIVE="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl --fail --location --silent --show-error \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${ARCHIVE}" \
+            --output godot.zip
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "${GITHUB_WORKSPACE}/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "${GITHUB_PATH}"
+
+      - name: Run editor document regression tests
+        run: godot --headless --path . --script res://tests/editor_document_tests.gd
