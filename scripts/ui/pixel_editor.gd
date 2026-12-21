@@ -300,8 +300,6 @@ func _set_tool(value: String) -> void:
 func _update_canvas() -> void:
 	if timeline_component != null:
 		timeline_component.set_frame_count(frame_index, frames.size())
-	if palette_component != null:
-		palette_component.set_current_color(current_color)
 	if canvas_view == null or layers.is_empty(): return
 	canvas_view.paint_color = current_color
 	canvas_view.active_tool = tool if not layers[active_layer].locked else "Locked"
