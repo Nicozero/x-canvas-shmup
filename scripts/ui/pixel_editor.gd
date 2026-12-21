@@ -576,6 +576,7 @@ func _move_layer(direction: int) -> void:
 	layers.remove_at(active_layer)
 	layers.insert(target, item)
 	active_layer = target
+	frames = layers[active_layer].frames
 	_update_canvas()
 	_refresh_layer_list()
 
