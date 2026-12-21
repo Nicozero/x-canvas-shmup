@@ -346,10 +346,14 @@ func _restore_document_state(state: Dictionary) -> void:
 	_update_canvas()
 	_refresh_layer_list()
 
+func _push_document_undo() -> void:
+	if not layers.is_empty():
+		history.push_snapshot(_capture_document_state())
+
 func _push_undo() -> void:
 	if layers.is_empty() or layers[active_layer].locked:
 		return
-	history.push_snapshot(_capture_document_state())
+	_push_document_undo()
 
 func _undo() -> void:
 	if not history.can_undo(): return
@@ -378,6 +382,7 @@ func _resize_canvas(index: int) -> void:
 	_update_canvas()
 
 func _add_frame() -> void:
+	_push_document_undo()
 	for layer in layers:
 		layer.frames.insert(frame_index + 1, layer.frames[frame_index].duplicate())
 	frames = layers[active_layer].frames
@@ -510,12 +515,14 @@ func _select_layer(index: int) -> void:
 	_set_status("Active layer: " + str(layers[active_layer].name))
 
 func _add_layer() -> void:
+	_push_document_undo()
 	var new_frames: Array[PackedColorArray] = []
 	for i in frames.size(): new_frames.append(_blank_pixels(canvas_size))
 	layers.append({"name": "Layer %d" % (layers.size() + 1), "visible": true, "locked": false, "frames": new_frames})
 	_select_layer(layers.size() - 1)
 
 func _duplicate_layer() -> void:
+	_push_document_undo()
 	var source: Dictionary = layers[active_layer]
 	var copied: Array[PackedColorArray] = []
 	for frame in source.frames: copied.append(frame.duplicate())
@@ -526,6 +533,7 @@ func _delete_layer() -> void:
 	if layers.size() <= 1:
 		_set_status("At least one layer is required")
 		return
+	_push_document_undo()
 	layers.remove_at(active_layer)
 	active_layer = clampi(active_layer - 1, 0, layers.size() - 1)
 	frames = layers[active_layer].frames
@@ -533,11 +541,13 @@ func _delete_layer() -> void:
 	_refresh_layer_list()
 
 func _toggle_layer_visibility() -> void:
+	_push_document_undo()
 	layers[active_layer].visible = not layers[active_layer].visible
 	_update_canvas()
 	_refresh_layer_list()
 
 func _toggle_layer_lock() -> void:
+	_push_document_undo()
 	layers[active_layer].locked = not layers[active_layer].locked
 	_update_canvas()
 	_refresh_layer_list()
@@ -552,6 +562,7 @@ func _rename_layer() -> void:
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		if not field.text.strip_edges().is_empty():
+			_push_document_undo()
 			layers[active_layer].name = field.text.strip_edges()
 			_refresh_layer_list()
 		dialog.queue_free()
@@ -562,6 +573,7 @@ func _rename_layer() -> void:
 func _move_layer(direction: int) -> void:
 	var target := active_layer + direction
 	if target < 0 or target >= layers.size(): return
+	_push_document_undo()
 	var item: Dictionary = layers[active_layer]
 	layers.remove_at(active_layer)
 	layers.insert(target, item)
