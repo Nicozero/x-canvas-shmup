@@ -44,7 +44,7 @@ func _build_ui() -> void:
 	layout.add_child(intro)
 
 	_add_tool(layout, "ASSET LIBRARY", "Browse ship and bullet atlases. Select sprite regions for editing.", "res://scenes/atlas_library.tscn")
-	_add_tool(layout, "PIXEL EDITOR", "Draw, refine, and export pixel-art sprites.", "res://scenes/pixel_editor.tscn")
+	_add_tool(layout, "SPRITE STUDIO", "Lightweight pixel drawing with PNG import and export.", "res://scenes/sprite_studio.tscn")
 	_add_tool(layout, "BULLET WORKSHOP", "Create projectile blueprints with movement and firing settings.", "res://scenes/bullet_workshop.tscn")
 
 	var spacer := Control.new()

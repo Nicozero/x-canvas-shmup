@@ -2,22 +2,10 @@
 
 Godot 4.7 customizable arcade shoot-'em-up.
 
-## Sprite editor
+## Sprite Studio
 
-The new standalone sprite editor is based on Pixelorama v1.2.4 and lives in `tools/pixelorama` as a Git submodule. It is a separate Godot project; open `tools/pixelorama/project.godot` with Godot 4.7.
+A lightweight native pixel editor is available at `scenes/sprite_studio.tscn`. It supports pencil, eraser, flood fill, color swatches, canvas presets, undo/redo, and transparent PNG import/export.
 
-Clone with the editor source included:
+Open the root project normally with Godot 4.7. No external editor submodule is required.
 
-```sh
-git clone --recurse-submodules https://github.com/Nicozero/x-canvas-shmup.git
-```
-
-Or initialize it after cloning:
-
-```sh
-git submodule update --init --recursive
-```
-
-See [tools/README.md](tools/README.md) and [tools/PIXELORAMA_EDITOR.md](tools/PIXELORAMA_EDITOR.md) for details.
-
-The previous in-game editor remains untouched as an archived fallback. The new editor does not depend on its code.
+The previous editor remains untouched as an archived fallback under `scripts/ui/pixel_editor.gd` and `scripts/ui/editor_components/`. Sprite Studio is implemented independently under `scripts/sprite_studio/`.
