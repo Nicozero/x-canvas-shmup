@@ -139,3 +139,98 @@ func restore_state(state: Dictionary) -> void:
 	frame_index = int(state.get("frame_index", 0))
 	document_name = str(state.get("document_name", "Untitled Ship"))
 	ensure_valid()
+
+
+## JSON conversion is kept in the document model so the UI coordinator
+## does not need to know the on-disk schema.
+func to_dictionary() -> Dictionary:
+	sync_active_frames()
+	ensure_valid()
+	var saved_layers: Array[Dictionary] = []
+	for layer in layers:
+		var saved_frames: Array = []
+		var layer_frames: Array = layer.get("frames", [])
+		for frame_data in layer_frames:
+			var colors: Array[String] = []
+			var pixels: PackedColorArray = frame_data
+			for color in pixels:
+				colors.append(color.to_html(true))
+			saved_frames.append(colors)
+		saved_layers.append({
+			"name": str(layer.get("name", "Layer")),
+			"visible": bool(layer.get("visible", true)),
+			"locked": bool(layer.get("locked", false)),
+			"frames": saved_frames
+		})
+	return {
+		"schema_version": 2,
+		"name": document_name,
+		"width": canvas_size.x,
+		"height": canvas_size.y,
+		"frame_index": frame_index,
+		"active_layer": active_layer,
+		"layers": saved_layers
+	}
+
+func load_dictionary(data: Dictionary) -> bool:
+	var width := int(data.get("width", 32))
+	var height := int(data.get("height", 32))
+	if width < 1 or height < 1 or width > 2048 or height > 2048:
+		return false
+	canvas_size = Vector2i(width, height)
+	document_name = str(data.get("name", "Untitled Ship"))
+	var loaded_layers: Array[Dictionary] = []
+	var saved_layers = data.get("layers", [])
+	if saved_layers is Array and not saved_layers.is_empty():
+		for saved in saved_layers:
+			if not saved is Dictionary:
+				continue
+			var decoded_frames: Array[PackedColorArray] = []
+			var frame_list = saved.get("frames", [])
+			if frame_list is Array:
+				for color_list in frame_list:
+					decoded_frames.append(_decode_frame(color_list))
+			if decoded_frames.is_empty():
+				decoded_frames.append(blank_pixels(canvas_size))
+			loaded_layers.append({
+				"name": str(saved.get("name", "Layer")),
+				"visible": bool(saved.get("visible", true)),
+				"locked": bool(saved.get("locked", false)),
+				"frames": decoded_frames
+			})
+	else:
+		# Legacy format stored frames directly at the document root.
+		var legacy_frames: Array[PackedColorArray] = []
+		var old_frames = data.get("frames", [])
+		if old_frames is Array:
+			for color_list in old_frames:
+				legacy_frames.append(_decode_frame(color_list))
+		if not legacy_frames.is_empty():
+			loaded_layers.append({
+				"name": "Base",
+				"visible": true,
+				"locked": false,
+				"frames": legacy_frames
+			})
+	if loaded_layers.is_empty():
+		loaded_layers.append({
+			"name": "Base",
+			"visible": true,
+			"locked": false,
+			"frames": [blank_pixels(canvas_size)]
+		})
+	layers = loaded_layers
+	active_layer = clampi(int(data.get("active_layer", 0)), 0, layers.size() - 1)
+	frames = layers[active_layer].frames
+	frame_index = clampi(int(data.get("frame_index", 0)), 0, frames.size() - 1)
+	ensure_valid()
+	return true
+
+func _decode_frame(color_list: Variant) -> PackedColorArray:
+	var pixels := blank_pixels(canvas_size)
+	if not color_list is Array:
+		return pixels
+	var count := mini(color_list.size(), pixels.size())
+	for index in count:
+		pixels[index] = Color.html(str(color_list[index]))
+	return pixels
