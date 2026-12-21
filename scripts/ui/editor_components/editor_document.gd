@@ -1,10 +1,46 @@
 extends RefCounted
 class_name EditorDocument
 
-## Shared pixel-document operations. The UI coordinator owns the live document
-## state; this class owns deterministic data transformations and compositing.
+## Authoritative editor document state and deterministic pixel operations.
 
-static func blank_pixels(dimensions: Vector2i) -> PackedColorArray:
+var canvas_size: Vector2i = Vector2i(32, 32)
+var frames: Array[PackedColorArray] = []
+var layers: Array[Dictionary] = []
+var active_layer: int = 0
+var frame_index: int = 0
+var document_name: String = "Untitled Ship"
+
+func reset(dimensions: Vector2i = Vector2i(32, 32), name: String = "Untitled Ship") -> void:
+	canvas_size = dimensions
+	document_name = name
+	active_layer = 0
+	frame_index = 0
+	frames = [blank_pixels(canvas_size)]
+	layers = [{"name": "Base", "visible": true, "locked": false, "frames": frames}]
+
+func sync_active_frames() -> void:
+	if active_layer >= 0 and active_layer < layers.size():
+		layers[active_layer].frames = frames
+
+func select_layer(index: int) -> bool:
+	if index < 0 or index >= layers.size():
+		return false
+	sync_active_frames()
+	active_layer = index
+	frames = layers[active_layer].frames
+	frame_index = clampi(frame_index, 0, frames.size() - 1)
+	return true
+
+func ensure_valid() -> void:
+	if layers.is_empty():
+		reset(canvas_size, document_name)
+	active_layer = clampi(active_layer, 0, layers.size() - 1)
+	if layers[active_layer].get("frames", []).is_empty():
+		layers[active_layer].frames = [blank_pixels(canvas_size)]
+	frames = layers[active_layer].frames
+	frame_index = clampi(frame_index, 0, frames.size() - 1)
+
+func blank_pixels(dimensions: Vector2i) -> PackedColorArray:
 	var pixels := PackedColorArray()
 	pixels.resize(maxi(0, dimensions.x * dimensions.y))
 	pixels.fill(Color.TRANSPARENT)
@@ -67,3 +103,37 @@ static func duplicate_layers(source_layers: Array[Dictionary]) -> Array[Dictiona
 		copied["frames"] = copied_frames
 		result.append(copied)
 	return result
+
+func resize_canvas(new_size: Vector2i) -> void:
+	sync_active_frames()
+	resize_layers(layers, canvas_size, new_size)
+	canvas_size = new_size
+	ensure_valid()
+
+func composite_active_range(first: int, last: int) -> PackedColorArray:
+	sync_active_frames()
+	return composite_range(canvas_size, layers, frame_index, first, last)
+
+func composite_active_frame(index: int = -1) -> PackedColorArray:
+	sync_active_frames()
+	var target_frame := frame_index if index < 0 else index
+	return composite_frame(canvas_size, layers, target_frame)
+
+func capture_state() -> Dictionary:
+	sync_active_frames()
+	return {
+		"canvas_size": canvas_size,
+		"layers": duplicate_layers(layers),
+		"active_layer": active_layer,
+		"frame_index": frame_index,
+		"document_name": document_name
+	}
+
+func restore_state(state: Dictionary) -> void:
+	canvas_size = state.get("canvas_size", Vector2i(32, 32))
+	var saved_layers: Array[Dictionary] = state.get("layers", [])
+	layers = duplicate_layers(saved_layers)
+	active_layer = int(state.get("active_layer", 0))
+	frame_index = int(state.get("frame_index", 0))
+	document_name = str(state.get("document_name", "Untitled Ship"))
+	ensure_valid()
